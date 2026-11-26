@@ -119,6 +119,7 @@ function OrgList({ orgs, busy, cwd }: { orgs: OrgInfo[]; busy: boolean; cwd: str
   return (
     <Stack gap="sm">
       {def ? <OrgItem o={def} busy={busy} cwd={cwd} featured /> : null}
+      {def && rest.length > 0 ? <Box height={4} background="neutral" radius="full" margin="xs" /> : null}
       <Stack gap="none">
         {rest.map((o, i) => (
           <Stack key={o.username} gap="none">
