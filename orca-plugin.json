@@ -1,0 +1,51 @@
+{
+  "manifestVersion": 2,
+  "id": "sf-org-manager",
+  "name": "Salesforce Org Manager",
+  "version": "0.1.0",
+  "description": "A sidebar panel and the worker that answers it.",
+  "engines": {
+    "orca": ">=1.4.248"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "sf-org-manager",
+        "title": "Salesforce Org Manager",
+        "icon": "blocks",
+        "entry": "src/panel.tsx",
+        "ui": "components"
+      }
+    ],
+    "commands": [
+      {
+        "id": "sf-org.open",
+        "title": "Salesforce Orgs: Toggle Panel",
+        "action": "sidebar.right.toggle"
+      },
+      {
+        "id": "sf-org.spike",
+        "title": "Salesforce Orgs: Spike"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "sf-org",
+        "text": "SF: …",
+        "icon": "cloud",
+        "command": "sf-org.open"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "storage:own"
+    },
+    {
+      "kind": "workspace:read"
+    }
+  ]
+}
