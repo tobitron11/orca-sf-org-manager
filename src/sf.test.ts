@@ -34,7 +34,7 @@ test('buildAction builds the sf args per action', () => {
   assert.deepEqual(buildAction({ kind: 'add', alias: 'new', loginKind: 'production' }), ['org', 'login', 'web', '--alias', 'new', '--instance-url', 'https://login.salesforce.com'])
   assert.deepEqual(buildAction({ kind: 'add', alias: 'n', loginKind: 'custom', url: 'https://acme.my.salesforce.com' }), ['org', 'login', 'web', '--alias', 'n', '--instance-url', 'https://acme.my.salesforce.com'])
   assert.deepEqual(buildAction({ kind: 'relogin', org: org('sandbox', 'dev19') }), ['org', 'login', 'web', '--alias', 'dev19', '--instance-url', 'https://x.my.salesforce.com'])
-  assert.deepEqual(buildAction({ kind: 'logout', alias: 'dev19' }), ['org', 'logout', '--target-org', 'dev19', '--no-prompt'])
+  assert.deepEqual(buildAction({ kind: 'logout', org: org('sandbox', 'dev19') }), ['org', 'logout', '--target-org', 'u', '--no-prompt'])
 })
 
 test('buildAction never sets the global default and rejects unsafe input', () => {
@@ -46,8 +46,8 @@ test('buildAction never sets the global default and rejects unsafe input', () =>
 })
 
 test('delete only for sandbox/scratch and only with the typed alias', () => {
-  assert.deepEqual(buildAction({ kind: 'delete', org: org('scratch', 's'), confirmAlias: 's' }), ['org', 'delete', 'scratch', '--target-org', 's', '--no-prompt'])
-  assert.deepEqual(buildAction({ kind: 'delete', org: org('sandbox', 'sb'), confirmAlias: 'sb' }), ['org', 'delete', 'sandbox', '--target-org', 'sb', '--no-prompt'])
+  assert.deepEqual(buildAction({ kind: 'delete', org: org('scratch', 's'), confirmAlias: 's' }), ['org', 'delete', 'scratch', '--target-org', 'u', '--no-prompt'])
+  assert.deepEqual(buildAction({ kind: 'delete', org: org('sandbox', 'sb'), confirmAlias: 'sb' }), ['org', 'delete', 'sandbox', '--target-org', 'u', '--no-prompt'])
   assert.throws(() => buildAction({ kind: 'delete', org: org('production', 'p'), confirmAlias: 'p' }))
   assert.throws(() => buildAction({ kind: 'delete', org: org('devedition', 'd'), confirmAlias: 'd' }))
   assert.throws(() => buildAction({ kind: 'delete', org: org('expired', 'e'), confirmAlias: 'e' }))

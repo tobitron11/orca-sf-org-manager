@@ -6,6 +6,7 @@ export type SfState = {
   orgs: OrgInfo[]
   defaultAlias: string | null
   defaultSource: string | null
+  targetOrg: string | null
   checkedAt: number
   cwd: string | null
   error: string | null
@@ -17,7 +18,7 @@ declare module 'orca' {
   interface PluginRequests {
     'sf.state': { output: SfState }
     'sf.refresh': { output: SfState }
-    'sf.setDefault': { input: { alias: string }; output: ActionResult }
+    'sf.setDefault': { input: { alias: string; cwd: string }; output: ActionResult }
     'sf.add': { input: { alias: string; loginKind: 'production' | 'sandbox' | 'custom'; url: string }; output: ActionResult }
     'sf.relogin': { input: { alias: string }; output: ActionResult }
     'sf.logout': { input: { alias: string }; output: ActionResult }

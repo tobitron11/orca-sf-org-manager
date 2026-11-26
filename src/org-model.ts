@@ -13,7 +13,20 @@ export type OrgInfo = {
 
 type RawOrg = Record<string, unknown>
 
-const DEV_URL = /(orgfarm|trailsignup|trailblaze|storm-|-dev-ed|\.develop\.|\.demo\.)/i
+// Anchored on the host: `brainstorm-co` or `trailblazer-corp` are real production My Domains.
+const DEV_HOSTS = [
+  /^(orgfarm|trailsignup|storm)-[a-z0-9]+\.(my|lightning)\.salesforce\.com$/i,
+  /\.trailblaze\.my\.salesforce\.com$/i,
+  /\.develop\.my\.salesforce\.com$/i,
+  /^[a-z0-9-]+-dev-ed\.[a-z.]*salesforce\.com$/i
+]
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname
+  } catch {
+    return ''
+  }
+}
 
 /** `isSandbox === false` alone does not mean production: demo/dev orgs report false too. */
 export function classifyOrg(o: RawOrg): OrgType {
@@ -23,7 +36,7 @@ export function classifyOrg(o: RawOrg): OrgType {
   if (o.isScratch === true || /\.scratch\./i.test(url)) return 'scratch'
   if (o.isSandbox === true || /\.sandbox\./i.test(url)) return 'sandbox'
   if (!url || o.isSandbox == null) return 'unknown'
-  if (DEV_URL.test(url)) return 'devedition'
+  if (DEV_HOSTS.some((re) => re.test(hostOf(url)))) return 'devedition'
   return 'production'
 }
 
@@ -67,9 +80,12 @@ export const TYPE_TONE: Record<OrgType, Tone> = {
 export type StatusView = { text: string; tone: Tone; tooltip: string; icon: 'cloud' | 'warning' }
 
 /** `loaded` false = the last refresh failed: say so instead of guessing. */
-export function statusFor(orgs: OrgInfo[], loaded: boolean): StatusView {
+export function statusFor(orgs: OrgInfo[], loaded: boolean, targetOrg: string | null = null): StatusView {
   if (!loaded) return { text: 'Org: unknown', tone: 'warning', tooltip: 'Could not read Salesforce orgs (is `sf` installed?)', icon: 'warning' }
   const def = orgs.find((o) => o.isProjectDefault)
+  if (!def && targetOrg) {
+    return { text: `Org: unknown (target-org "${targetOrg}" not found)`, tone: 'warning', tooltip: `target-org "${targetOrg}" matches no logged-in org (login removed, or a second alias?)`, icon: 'warning' }
+  }
   if (!def) return { text: 'No default org', tone: 'neutral', tooltip: 'No target-org set for this project', icon: 'cloud' }
   const label = TYPE_LABEL[def.type]
   const prod = def.type === 'production'

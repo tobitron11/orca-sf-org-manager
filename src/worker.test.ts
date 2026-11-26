@@ -72,11 +72,11 @@ test('setDefault quotes nothing, runs project-local in cwd and refuses unknown a
   const calls: string[][] = []
   const w = await mountWorker(mod(createActivate(fakeExec('capstone-final', calls))), { host: host() })
   await w.request('sf.refresh')
-  const r: any = await w.request('sf.setDefault', { alias: 'Data 360 Lab' })
+  const r: any = await w.request('sf.setDefault', { alias: 'Data 360 Lab', cwd: '/proj' })
   assert.equal(r.ok, true)
   assert.deepEqual(calls.find((c) => c[0] === 'config' && c[1] === 'set'), ['config', 'set', 'target-org', 'Data 360 Lab', '--json'])
   assert.equal(calls.some((c) => c.includes('--global')), false)
-  const bad: any = await w.request('sf.setDefault', { alias: 'nope' })
+  const bad: any = await w.request('sf.setDefault', { alias: 'nope', cwd: '/proj' })
   assert.equal(bad.ok, false)
   await w.deactivate()
 })
@@ -93,7 +93,7 @@ test('delete is refused for production, dev/demo and expired orgs; wrong typed a
   assert.equal(calls.some((c) => c[1] === 'delete'), false)
   const ok: any = await w.request('sf.delete', { alias: 'capstone-final', confirmAlias: 'capstone-final' })
   assert.equal(ok.ok, true)
-  assert.deepEqual(calls.find((c) => c[1] === 'delete'), ['org', 'delete', 'sandbox', '--target-org', 'capstone-final', '--no-prompt', '--json'])
+  assert.deepEqual(calls.find((c) => c[1] === 'delete'), ['org', 'delete', 'sandbox', '--target-org', 'capstone-final@x.com', '--no-prompt', '--json'])
   await w.deactivate()
 })
 
@@ -104,6 +104,88 @@ test('removeExpired logs out only expired orgs', async () => {
   const r: any = await w.request('sf.removeExpired')
   assert.equal(r.ok, true)
   const logouts = calls.filter((c) => c[1] === 'logout')
-  assert.deepEqual(logouts, [['org', 'logout', '--target-org', 'old', '--no-prompt', '--json']])
+  assert.deepEqual(logouts, [['org', 'logout', '--target-org', 'old@x.com', '--no-prompt', '--json']])
+  await w.deactivate()
+})
+
+test('H2: a timed-out config read is unknown, never "No default org"', async () => {
+  const exec: Exec = async (_f, args) =>
+    args[0] === 'config' ? { stdout: '', stderr: '', code: 'ETIMEDOUT' } : { stdout: JSON.stringify(LIST), stderr: '', code: 0 }
+  const h = host()
+  const w = await mountWorker(mod(createActivate(exec)), { host: h })
+  const s: any = await w.request('sf.refresh')
+  assert.equal(s.ok, false)
+  assert.match((h.callsOf('statusBar.update').at(-1) as any).text, /Org: unknown/)
+  await w.deactivate()
+})
+
+test('M1/M2: unresolvable or remote workspace is unknown, never the previous worktree', async () => {
+  const h = mockHost({ results: {
+    'workspace.readContext': null,
+    'workspace.list': { workspaces: [], truncated: false },
+    'statusBar.update': { ok: true }
+  } })
+  const calls: string[][] = []
+  const w = await mountWorker(mod(createActivate(fakeExec('capstone-final', calls))), { host: h })
+  const s: any = await w.request('sf.refresh')
+  assert.equal(s.ok, false)
+  assert.equal(calls.length, 0)
+  assert.match((h.callsOf('statusBar.update').at(-1) as any).text, /Org: unknown/)
+  await w.deactivate()
+  const remote = mockHost({ results: {
+    'workspace.readContext': { workspaceId: 'w1', branch: 'main', displayName: 'main', terminals: [] },
+    'workspace.list': { workspaces: [{ id: 'w1', kind: 'worktree', name: 'main', path: '/proj', branch: 'main', hostId: 'ssh:box' }], truncated: false },
+    'statusBar.update': { ok: true }
+  } })
+  const w2 = await mountWorker(mod(createActivate(fakeExec('capstone-final', calls))), { host: remote })
+  assert.equal(((await w2.request('sf.refresh')) as any).ok, false)
+  await w2.deactivate()
+})
+
+test('M4: setDefault for a different cwd than the worker currently has is refused', async () => {
+  const calls: string[][] = []
+  const w = await mountWorker(mod(createActivate(fakeExec('capstone-final', calls))), { host: host() })
+  await w.request('sf.refresh')
+  const r: any = await w.request('sf.setDefault', { alias: 'Data 360 Lab', cwd: '/other' })
+  assert.equal(r.ok, false)
+  assert.equal(calls.some((c) => c[1] === 'set'), false)
+  await w.deactivate()
+})
+
+test('M5: adding an existing alias is refused (would repoint it)', async () => {
+  const calls: string[][] = []
+  const w = await mountWorker(mod(createActivate(fakeExec('capstone-final', calls))), { host: host() })
+  await w.request('sf.refresh')
+  const r: any = await w.request('sf.add', { alias: 'capstone-final', loginKind: 'sandbox', url: '' })
+  assert.equal(r.ok, false)
+  assert.equal(calls.some((c) => c[1] === 'login'), false)
+  await w.deactivate()
+})
+
+test('M3: actions are refused while the last refresh failed', async () => {
+  let fail = false
+  const base = fakeExec('capstone-final')
+  const exec: Exec = async (f, a, o) => (fail ? { stdout: '', stderr: '', code: 'ETIMEDOUT' } : base(f, a, o))
+  const w = await mountWorker(mod(createActivate(exec)), { host: host() })
+  await w.request('sf.refresh')
+  fail = true
+  await w.request('sf.refresh')
+  const r: any = await w.request('sf.logout', { alias: 'old' })
+  assert.equal(r.ok, false)
+  await w.deactivate()
+})
+
+test('H1: a refresh is not blocked by a slow login in progress', async () => {
+  let release!: () => void
+  const gate = new Promise<void>((res) => (release = res))
+  const base = fakeExec('capstone-final')
+  const exec: Exec = async (f, a, o) => (a[1] === 'login' ? (await gate, base(f, a, o)) : base(f, a, o))
+  const w = await mountWorker(mod(createActivate(exec)), { host: host() })
+  await w.request('sf.refresh')
+  const login = w.request('sf.add', { alias: 'fresh', loginKind: 'sandbox', url: '' })
+  const s: any = await Promise.race([w.request('sf.refresh'), new Promise((r) => setTimeout(() => r('blocked'), 500))])
+  assert.notEqual(s, 'blocked')
+  release()
+  await login
   await w.deactivate()
 })

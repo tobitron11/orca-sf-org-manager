@@ -48,7 +48,7 @@ function CurrentOrg({ s }: { s: SfState }) {
   )
 }
 
-function OrgRow({ o, busy }: { o: OrgInfo; busy: boolean }) {
+function OrgRow({ o, busy, cwd }: { o: OrgInfo; busy: boolean; cwd: string }) {
   const deleting = read(confirmDelete) === o.alias
   const loggingOut = read(confirmLogout) === o.alias
   const canDelete = o.type === 'sandbox' || o.type === 'scratch'
@@ -62,7 +62,7 @@ function OrgRow({ o, busy }: { o: OrgInfo; busy: boolean }) {
         </Row>
         <Row gap="xs" wrap>
           {!o.isProjectDefault && o.connected ? (
-            <Button size="sm" disabled={busy} onPress={() => run(plugin.request('sf.setDefault', { alias: o.alias }))}>Set default</Button>
+            <Button size="sm" disabled={busy} onPress={() => run(plugin.request('sf.setDefault', { alias: o.alias, cwd }))}>Set default</Button>
           ) : null}
           <Button size="sm" variant="ghost" disabled={busy} onPress={() => run(plugin.request('sf.relogin', { alias: o.alias }))}>
             {o.connected ? 'Re-login' : 'Re-login (expired)'}
@@ -127,7 +127,7 @@ export default function Panel() {
   const s = read(state)
   const msg = read(message)
   if (!s) return <Text muted>Loading orgs…</Text>
-  const busy = s.busy !== null
+  const busy = s.busy !== null || !s.ok
   const live = s.orgs.filter((o) => o.type !== 'expired')
   const expired = s.orgs.filter((o) => o.type === 'expired')
   return (
@@ -139,7 +139,7 @@ export default function Panel() {
       <CurrentOrg s={s} />
       {s.busy ? <Text muted size="xs">{s.busy}… (a browser window may open)</Text> : null}
       {msg ? <Callout tone={msg.ok ? 'success' : 'danger'}>{msg.message}</Callout> : null}
-      <Stack gap="xs">{live.map((o) => <OrgRow key={o.username} o={o} busy={busy} />)}</Stack>
+      <Stack gap="xs">{live.map((o) => <OrgRow key={o.username} o={o} busy={busy} cwd={s.cwd ?? ''} />)}</Stack>
       <AddOrg busy={busy} />
       {expired.length > 0 ? (
         <Stack gap="xs">
@@ -158,7 +158,7 @@ export default function Panel() {
               </Stack>
             </Callout>
           ) : null}
-          {expired.map((o) => <OrgRow key={o.username} o={o} busy={busy} />)}
+          {expired.map((o) => <OrgRow key={o.username} o={o} busy={busy} cwd={s.cwd ?? ''} />)}
         </Stack>
       ) : null}
       <Text muted size="xs">Checked {s.checkedAt ? new Date(s.checkedAt).toLocaleTimeString() : '–'}. Default is stored in this project's .sf/config.json.</Text>

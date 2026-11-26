@@ -58,3 +58,22 @@ test('statusFor: production is danger and loud, sandbox success, expired warning
   assert.match(statusFor([], true).text, /No default org/)
   assert.match(statusFor([], false).text, /Org: unknown/)
 })
+
+test('H4: production My Domains that merely contain dev-like words stay production', () => {
+  for (const host of ['brainstorm-solutions', 'datastorm-inc', 'trailblazer-corp', 'myorgfarm-co']) {
+    assert.equal(classifyOrg(row({ instanceUrl: `https://${host}.my.salesforce.com` })), 'production')
+  }
+  assert.equal(classifyOrg(row({ instanceUrl: 'https://orgfarm-23617177e7.my.salesforce.com' })), 'devedition')
+  assert.equal(classifyOrg(row({ instanceUrl: 'https://storm-e84acd10b2c463.my.salesforce.com' })), 'devedition')
+  assert.equal(classifyOrg(row({ instanceUrl: 'https://x-dev-ed.trailblaze.my.salesforce.com' })), 'devedition')
+  assert.equal(classifyOrg(row({ instanceUrl: 'https://x-dev-ed.develop.my.salesforce.com' })), 'devedition')
+})
+
+test('H3: a target-org that matches no listed org is unknown, not "no default"', () => {
+  const orgs = parseOrgList(list([row({ alias: 'a' })]), 'ghost')
+  const v = statusFor(orgs, true, 'ghost')
+  assert.equal(v.tone, 'warning')
+  assert.match(v.text, /ghost/)
+  assert.match(v.text, /not found/)
+  assert.match(statusFor(orgs, true, null).text, /No default org/)
+})

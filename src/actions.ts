@@ -6,7 +6,7 @@ export type Action =
   | { kind: 'setDefault'; alias: string }
   | { kind: 'add'; alias: string; loginKind: LoginKind; url?: string }
   | { kind: 'relogin'; org: OrgInfo }
-  | { kind: 'logout'; alias: string }
+  | { kind: 'logout'; org: OrgInfo }
   | { kind: 'delete'; org: OrgInfo; confirmAlias: string }
 
 const LOGIN_URL: Record<'production' | 'sandbox', string> = {
@@ -37,11 +37,12 @@ export function buildAction(a: Action): string[] {
       return a.org.instanceUrl ? [...args, '--instance-url', a.org.instanceUrl] : args
     }
     case 'logout':
-      return ['org', 'logout', '--target-org', safeAlias(a.alias), '--no-prompt']
+      // Username, not alias: an alias can be repointed between the check and the run.
+      return ['org', 'logout', '--target-org', safeAlias(a.org.username), '--no-prompt']
     case 'delete': {
       if (a.org.type !== 'sandbox' && a.org.type !== 'scratch') throw new Error(`Refusing to delete a ${a.org.type} org`)
       if (a.confirmAlias !== a.org.alias) throw new Error('Typed alias does not match')
-      return ['org', 'delete', a.org.type, '--target-org', safeAlias(a.org.alias), '--no-prompt']
+      return ['org', 'delete', a.org.type, '--target-org', safeAlias(a.org.username), '--no-prompt']
     }
   }
 }
