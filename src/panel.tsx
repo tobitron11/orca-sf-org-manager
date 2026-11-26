@@ -33,36 +33,27 @@ async function run(job: Promise<ActionResult>): Promise<void> {
   set(typedAlias, '')
 }
 
-function CurrentOrg({ s }: { s: SfState }) {
-  const def = s.orgs.find((o) => o.isProjectDefault)
+/** Only shown when there is no default to feature in the list. */
+function DefaultProblem({ s }: { s: SfState }) {
   if (!s.ok) return <Callout tone="warning" title="Org: unknown">Could not read orgs: {s.error ?? 'unknown error'}</Callout>
-  if (!def) return <Callout tone="neutral" title="No default org">This project has no target-org. Pick one below.</Callout>
-  return (
-    <Callout tone={TYPE_TONE[def.type]} icon="cloud" title={def.type === 'production' ? `PRODUCTION · ${def.alias}` : `${def.alias} · ${TYPE_LABEL[def.type]}`}>
-      <Stack gap="xs">
-        <Text size="xs" truncate>{def.username}</Text>
-        <Text size="xs" muted truncate>{def.instanceUrl}</Text>
-        <Text size="xs" muted truncate>Default for {s.cwd ?? 'this project'}</Text>
-      </Stack>
-    </Callout>
-  )
+  if (!s.orgs.some((o) => o.isProjectDefault)) return <Callout tone="neutral" title="No default org">This project has no target-org. Pick one below.</Callout>
+  return null
 }
 
-function OrgItem({ o, busy, cwd }: { o: OrgInfo; busy: boolean; cwd: string }) {
+function OrgItem({ o, busy, cwd, featured = false }: { o: OrgInfo; busy: boolean; cwd: string; featured?: boolean }) {
   const deleting = read(confirmDelete) === o.alias
   const loggingOut = read(confirmLogout) === o.alias
   const canDelete = o.type === 'sandbox' || o.type === 'scratch'
   const draft = read(renameValue)[o.alias] ?? o.alias
   const renamed = draft.trim()
   const canRename = renamed !== '' && renamed !== o.alias && !renamed.startsWith('-') && !renamed.includes('=')
-  return (
-    <Box direction="column" gap="xs" paddingY="sm">
+  const body = (
+    <Box direction="column" gap="xs" paddingY={featured ? 'none' : 'sm'}>
       <Row gap="xs" align="center" wrap justify="between">
         <Text weight="semibold" truncate>{o.alias}</Text>
         <Row gap="xs" wrap>
           <Badge tone={TYPE_TONE[o.type]}>{TYPE_LABEL[o.type]}</Badge>
-          {o.isProjectDefault ? <Badge tone="accent">Default</Badge> : null}
-          {o.connected ? null : <Badge tone="warning">Not connected</Badge>}
+                    {o.connected ? null : <Badge tone="warning">Not connected</Badge>}
         </Row>
       </Row>
       <Text size="xs" muted truncate>{o.username}</Text>
@@ -114,17 +105,28 @@ function OrgItem({ o, busy, cwd }: { o: OrgInfo; busy: boolean; cwd: string }) {
       </Collapsible>
     </Box>
   )
+  if (!featured) return body
+  return (
+    <Callout tone={TYPE_TONE[o.type]} icon="cloud" title={o.type === 'production' ? 'PRODUCTION · project default' : 'Project default'}>
+      {body}
+    </Callout>
+  )
 }
 
 function OrgList({ orgs, busy, cwd }: { orgs: OrgInfo[]; busy: boolean; cwd: string }) {
+  const def = orgs.find((o) => o.isProjectDefault)
+  const rest = orgs.filter((o) => !o.isProjectDefault)
   return (
-    <Stack gap="none">
-      {orgs.map((o, i) => (
-        <Stack key={o.username} gap="none">
-          {i > 0 ? <Separator /> : null}
-          <OrgItem o={o} busy={busy} cwd={cwd} />
-        </Stack>
-      ))}
+    <Stack gap="sm">
+      {def ? <OrgItem o={def} busy={busy} cwd={cwd} featured /> : null}
+      <Stack gap="none">
+        {rest.map((o, i) => (
+          <Stack key={o.username} gap="none">
+            {i > 0 ? <Separator /> : null}
+            <OrgItem o={o} busy={busy} cwd={cwd} />
+          </Stack>
+        ))}
+      </Stack>
     </Stack>
   )
 }
@@ -167,7 +169,7 @@ export default function Panel() {
         <Heading level={2}>Salesforce Orgs</Heading>
         <IconButton icon="refresh" label="Refresh" variant="ghost" size="sm" disabled={busy} onPress={() => run(plugin.request('sf.refresh').then((n) => { set(state, n); return { ok: true, message: 'Refreshed' } }))} />
       </Row>
-      <CurrentOrg s={s} />
+      <DefaultProblem s={s} />
       {s.busy ? <Text muted size="xs">{s.busy}… (a browser window may open)</Text> : null}
       {msg ? <Callout tone={msg.ok ? 'success' : 'danger'}>{msg.message}</Callout> : null}
       <OrgList orgs={live} busy={busy} cwd={s.cwd ?? ''} />

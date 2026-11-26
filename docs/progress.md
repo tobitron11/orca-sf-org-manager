@@ -32,3 +32,4 @@ Task 6: README written
 - Final: minor (deferred): removeExpired does N refreshes
 - Final: minor (deferred): manifest leftovers (sf-org.spike command, placeholder description, no sf-org.refresh command)
 - Final: minor (deferred): 20 s timeout on `org list` may be short for 16+ orgs
+- UI pass: compact responsive panel, rename alias (sf alias set/unset, keeps project default), Open org, cloud panel icon; popup on status bar click NOT possible (no popover API); tests 29/29
