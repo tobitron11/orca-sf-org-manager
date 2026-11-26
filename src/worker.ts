@@ -11,7 +11,7 @@ function sf(args: string[], cwd?: string): Promise<{ stdout: string; stderr: str
 }
 
 export default function activate(orca: OrcaWorkerApi): void {
-  orca.commands.register('sf-org.spike', async () => {
+  const run = async () => {
     const ws = await orca.host.call('workspace.list')
     orca.log('workspaces: ' + JSON.stringify(ws.workspaces.map((w) => w.path)))
     const cwd = ws.workspaces.find((w) => w.path.includes('Capstone_Team7'))?.path
@@ -21,5 +21,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     orca.log('config get: ' + c.stdout.slice(0, 300))
     await orca.host.call('statusBar.update', { id: 'sf-org', text: 'SF: spike ok', tone: 'success' })
     return `cwd=${cwd} orgs=${r.stdout.length}B target=${c.stdout.length}B`
-  })
+  }
+  orca.commands.register('sf-org.spike', run)
+  orca.panels.handle('spike.run', run)
 }
