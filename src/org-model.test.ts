@@ -77,3 +77,13 @@ test('H3: a target-org that matches no listed org is unknown, not "no default"',
   assert.match(v.text, /not found/)
   assert.match(statusFor(orgs, true, null).text, /No default org/)
 })
+
+test('statusFor: a global default is marked as such, local and unknown source are not', () => {
+  const orgs = parseOrgList({ result: { nonScratchOrgs: [{ alias: 'wsa', username: 'w@x.com', instanceUrl: 'https://acme.my.salesforce.com', isSandbox: false, connectedStatus: 'Connected' }] } }, 'wsa')
+  const g = statusFor(orgs, true, 'wsa', 'Global')
+  assert.match(g.text, /\(global\)/)
+  assert.match(g.text, /PRODUCTION/)
+  assert.match(g.tooltip, /no own setting/i)
+  assert.doesNotMatch(statusFor(orgs, true, 'wsa', 'Local').text, /global/i)
+  assert.doesNotMatch(statusFor(orgs, true, 'wsa', null).text, /global/i)
+})

@@ -41,7 +41,7 @@ function DefaultProblem({ s }: { s: SfState }) {
   return null
 }
 
-function OrgItem({ o, busy, cwd, featured = false }: { o: OrgInfo; busy: boolean; cwd: string; featured?: boolean }) {
+function OrgItem({ o, busy, cwd, featured = false, global = false }: { o: OrgInfo; busy: boolean; cwd: string; featured?: boolean; global?: boolean }) {
   const deleting = read(confirmDelete) === o.alias
   const loggingOut = read(confirmLogout) === o.alias
   const canDelete = o.type === 'sandbox' || o.type === 'scratch'
@@ -59,6 +59,9 @@ function OrgItem({ o, busy, cwd, featured = false }: { o: OrgInfo; busy: boolean
       </Row>
       <Text size="xs" muted truncate>{o.username}</Text>
       <Row gap="xs" wrap>
+        {global && o.connected ? (
+          <Button size="sm" variant="outline" disabled={busy} onPress={() => run(plugin.request('sf.setDefault', { alias: o.alias, cwd }))}>Pin to this project</Button>
+        ) : null}
         {!o.isProjectDefault && o.connected ? (
           <Button size="sm" variant="outline" disabled={busy} onPress={() => run(plugin.request('sf.setDefault', { alias: o.alias, cwd }))}>Set default</Button>
         ) : null}
@@ -116,18 +119,20 @@ function OrgItem({ o, busy, cwd, featured = false }: { o: OrgInfo; busy: boolean
   )
   if (!featured) return body
   return (
-    <Callout tone={TYPE_TONE[o.type]} icon="cloud" title={o.type === 'production' ? 'PRODUCTION · project default' : 'Project default'}>
+    <Callout tone={global && o.type !== 'production' ? 'warning' : TYPE_TONE[o.type]} icon={global ? 'warning' : 'cloud'}
+      title={(o.type === 'production' ? 'PRODUCTION · ' : '') + (global ? 'Global default' : 'Project default')}>
+      {global ? <Text size="xs">This project has no default of its own and inherits the global one. Pin it to make it explicit.</Text> : null}
       {body}
     </Callout>
   )
 }
 
-function OrgList({ orgs, busy, cwd }: { orgs: OrgInfo[]; busy: boolean; cwd: string }) {
+function OrgList({ orgs, busy, cwd, global = false }: { orgs: OrgInfo[]; busy: boolean; cwd: string; global?: boolean }) {
   const def = orgs.find((o) => o.isProjectDefault)
   const rest = orgs.filter((o) => !o.isProjectDefault)
   return (
     <Stack gap="sm">
-      {def ? <OrgItem o={def} busy={busy} cwd={cwd} featured /> : null}
+      {def ? <OrgItem o={def} busy={busy} cwd={cwd} featured global={global} /> : null}
       {def && rest.length > 0 ? <Box height={4} background="neutral" radius="full" margin="xs" /> : null}
       <Stack gap="none">
         {rest.map((o, i) => (
@@ -182,7 +187,7 @@ export default function Panel() {
       <DefaultProblem s={s} />
       {s.busy ? <Text muted size="xs">{s.busy}… (a browser window may open)</Text> : null}
       {msg ? <Callout tone={msg.ok ? 'success' : 'danger'}>{msg.message}</Callout> : null}
-      <OrgList orgs={live} busy={busy} cwd={s.cwd ?? ''} />
+      <OrgList orgs={live} busy={busy} cwd={s.cwd ?? ''} global={s.defaultSource?.toLowerCase() === 'global'} />
       <AddOrg busy={busy} />
       {expired.length > 0 ? (
         <Stack gap="xs">

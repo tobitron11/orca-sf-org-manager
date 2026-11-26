@@ -80,7 +80,7 @@ export const TYPE_TONE: Record<OrgType, Tone> = {
 export type StatusView = { text: string; tone: Tone; tooltip: string; icon: 'cloud' | 'warning' }
 
 /** `loaded` false = the last refresh failed: say so instead of guessing. */
-export function statusFor(orgs: OrgInfo[], loaded: boolean, targetOrg: string | null = null): StatusView {
+export function statusFor(orgs: OrgInfo[], loaded: boolean, targetOrg: string | null = null, source: string | null = null): StatusView {
   if (!loaded) return { text: 'Org: unknown', tone: 'warning', tooltip: 'Could not read Salesforce orgs (is `sf` installed?)', icon: 'warning' }
   const def = orgs.find((o) => o.isProjectDefault)
   if (!def && targetOrg) {
@@ -89,10 +89,11 @@ export function statusFor(orgs: OrgInfo[], loaded: boolean, targetOrg: string | 
   if (!def) return { text: 'No default org', tone: 'neutral', tooltip: 'No target-org set for this project', icon: 'cloud' }
   const label = TYPE_LABEL[def.type]
   const prod = def.type === 'production'
+  const global = source?.toLowerCase() === 'global'
   return {
-    text: prod ? `${def.alias} · PRODUCTION` : `${def.alias} · ${label}`,
+    text: (prod ? `${def.alias} · PRODUCTION` : `${def.alias} · ${label}`) + (global ? ' (global)' : ''),
     tone: TYPE_TONE[def.type],
-    tooltip: `${def.username}\n${def.instanceUrl}${def.connected ? '' : '\n(not connected)'}`,
+    tooltip: `${def.username}\n${def.instanceUrl}${def.connected ? '' : '\n(not connected)'}${global ? '\nGlobal default: this project has no own setting' : ''}`,
     icon: prod ? 'warning' : 'cloud'
   }
 }

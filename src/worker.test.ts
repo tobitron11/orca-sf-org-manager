@@ -260,3 +260,20 @@ test('display: returns only the org id, never the access token; refuses unknown 
     await w.deactivate()
   }
 })
+
+test('a global target-org is flagged in the status bar and the state source is Global', async () => {
+  const base = fakeExec(null)
+  const exec: Exec = async (f, a, o) =>
+    a[0] === 'config' && a[1] === 'get'
+      ? { stdout: JSON.stringify({ result: [{ name: 'target-org', value: 'capstone-final', location: 'Global' }] }), stderr: '', code: 0 }
+      : base(f, a, o)
+  const h = host()
+  const w = await mountWorker(mod(createActivate(exec)), { host: h })
+  try {
+    const s: any = await w.request('sf.refresh')
+    assert.equal(s.defaultSource, 'Global')
+    assert.match((h.callsOf('statusBar.update').at(-1) as any).text, /\(global\)/)
+  } finally {
+    await w.deactivate()
+  }
+})

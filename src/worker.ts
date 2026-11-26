@@ -49,7 +49,7 @@ export function createActivate(exec: Exec = defaultExec) {
     }
 
     async function publish(): Promise<void> {
-      const view = statusFor(state.orgs, state.ok, state.targetOrg)
+      const view = statusFor(state.orgs, state.ok, state.targetOrg, state.defaultSource)
       await orca.host
         .call('statusBar.update', { id: 'sf-org', text: view.text, tone: view.tone, tooltip: view.tooltip, icon: view.icon })
         .catch((e) => orca.log(`statusBar.update failed: ${String(e)}`))
