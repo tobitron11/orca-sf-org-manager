@@ -159,6 +159,31 @@ export function createActivate(exec: Exec = defaultExec) {
         return org ? act({ kind: 'logout', org }, `Remove login ${alias}`) : missing(alias)
       })
     )
+    orca.panels.handle('sf.rename', ({ alias, newAlias }) =>
+      queue(async () => {
+        if (!(await fresh())) return unavailable
+        const org = find(alias)
+        if (!org) return missing(alias)
+        const n = newAlias.trim()
+        if (!n || n.startsWith('-') || n.includes('=')) return { ok: false, message: 'Alias must not be empty, start with "-" or contain "="' }
+        if (state.orgs.some((o) => o.alias === n || o.username === n)) return { ok: false, message: `"${n}" already exists` }
+        const wasDefault = org.isProjectDefault
+        const set = await act({ kind: 'aliasSet', org, newAlias: n }, `Rename ${alias}`)
+        if (!set.ok) return set
+        const unset = await act({ kind: 'aliasUnset', alias }, `Rename ${alias}`)
+        if (!unset.ok) return { ok: false, message: `Renamed, but old alias "${alias}" could not be removed: ${unset.message}` }
+        // The project config points at the alias; keep it pointing at this org.
+        if (wasDefault) return act({ kind: 'setDefault', alias: n }, `Update project default to ${n}`)
+        return { ok: true, message: `Renamed ${alias} to ${n}` }
+      })
+    )
+    orca.panels.handle('sf.open', ({ alias }) =>
+      queue(async () => {
+        if (!(await fresh())) return unavailable
+        const org = find(alias)
+        return org ? act({ kind: 'open', org }, `Open ${alias}`, 30_000) : missing(alias)
+      })
+    )
     orca.panels.handle('sf.delete', ({ alias, confirmAlias }) =>
       queue(async () => {
         if (!(await fresh())) return unavailable

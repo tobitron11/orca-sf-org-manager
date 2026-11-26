@@ -189,3 +189,54 @@ test('H1: a refresh is not blocked by a slow login in progress', async () => {
   await login
   await w.deactivate()
 })
+
+test('rename: sets the new alias, unsets the old one, and keeps the project default pointing at the org', async () => {
+  const calls: string[][] = []
+  const w = await mountWorker(mod(createActivate(fakeExec('capstone-final', calls))), { host: host() })
+  try {
+    await w.request('sf.refresh')
+    const r: any = await w.request('sf.rename', { alias: 'capstone-final', newAlias: 'cap-sandbox' })
+    assert.equal(r.ok, true)
+    const joined = calls.map((c) => c.filter((x) => x !== '--json').join(' '))
+    assert.ok(joined.includes('alias set cap-sandbox=capstone-final@x.com'))
+    assert.ok(joined.includes('alias unset capstone-final'))
+    assert.ok(joined.includes('config set target-org cap-sandbox'))
+    assert.ok(joined.indexOf('alias set cap-sandbox=capstone-final@x.com') < joined.indexOf('alias unset capstone-final'))
+  } finally {
+    await w.deactivate()
+  }
+})
+
+test('rename: refuses existing alias, "=", leading "-" and empty names; non-default orgs leave config alone', async () => {
+  const calls: string[][] = []
+  const w = await mountWorker(mod(createActivate(fakeExec('capstone-final', calls))), { host: host() })
+  try {
+    await w.request('sf.refresh')
+    for (const bad of ['prod-org', 'a=b', '-x', '  ']) {
+      const r: any = await w.request('sf.rename', { alias: 'capstone-final', newAlias: bad })
+      assert.equal(r.ok, false, bad)
+    }
+    assert.equal(calls.some((c) => c[0] === 'alias'), false)
+    const ok: any = await w.request('sf.rename', { alias: 'prod-org', newAlias: 'acme-prod' })
+    assert.equal(ok.ok, true)
+    assert.equal(calls.some((c) => c.filter((x) => x !== '--json').join(' ') === 'config set target-org acme-prod'), false)
+  } finally {
+    await w.deactivate()
+  }
+})
+
+test('open: opens a connected org by username, refuses expired orgs', async () => {
+  const calls: string[][] = []
+  const w = await mountWorker(mod(createActivate(fakeExec('capstone-final', calls))), { host: host() })
+  try {
+    await w.request('sf.refresh')
+    const r: any = await w.request('sf.open', { alias: 'capstone-final' })
+    assert.equal(r.ok, true)
+    assert.ok(calls.some((c) => c.filter((x) => x !== '--json').join(' ') === 'org open --target-org capstone-final@x.com'))
+    const bad: any = await w.request('sf.open', { alias: 'old' })
+    assert.equal(bad.ok, false)
+  } finally {
+    await w.deactivate()
+  }
+})
+

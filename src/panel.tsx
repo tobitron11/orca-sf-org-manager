@@ -1,6 +1,6 @@
 // Salesforce Org Manager panel: current org card + org list + management actions.
 import {
-  atom, Badge, Button, Callout, Card, Field, Heading, Input, plugin, read, Row, Select, set, Stack, Text, update,
+  atom, Badge, Box, Button, Callout, Collapsible, Heading, IconButton, Input, plugin, read, Row, Select, Separator, set, Stack, Text,
   type PanelContext
 } from 'orca'
 import { TYPE_LABEL, TYPE_TONE, type OrgInfo } from './org-model'
@@ -12,6 +12,7 @@ const confirmDelete = atom<string | null>(null)
 const typedAlias = atom('')
 const confirmLogout = atom<string | null>(null)
 const confirmExpired = atom(false)
+const renameValue = atom<Record<string, string>>({})
 const addOpen = atom(false)
 const addAlias = atom('')
 const addKind = atom<'production' | 'sandbox' | 'custom'>('sandbox')
@@ -36,66 +37,95 @@ function CurrentOrg({ s }: { s: SfState }) {
   const def = s.orgs.find((o) => o.isProjectDefault)
   if (!s.ok) return <Callout tone="warning" title="Org: unknown">Could not read orgs: {s.error ?? 'unknown error'}</Callout>
   if (!def) return <Callout tone="neutral" title="No default org">This project has no target-org. Pick one below.</Callout>
-  const tone = TYPE_TONE[def.type]
   return (
-    <Callout tone={tone} title={def.type === 'production' ? `PRODUCTION · ${def.alias}` : `${def.alias} · ${TYPE_LABEL[def.type]}`}>
+    <Callout tone={TYPE_TONE[def.type]} icon="cloud" title={def.type === 'production' ? `PRODUCTION · ${def.alias}` : `${def.alias} · ${TYPE_LABEL[def.type]}`}>
       <Stack gap="xs">
-        <Text size="xs">{def.username}</Text>
-        <Text size="xs" muted>{def.instanceUrl}</Text>
-        <Text size="xs" muted>Project default{s.defaultSource ? ` (${s.defaultSource.toLowerCase()} config)` : ''}{s.cwd ? ` · ${s.cwd}` : ''}</Text>
+        <Text size="xs" truncate>{def.username}</Text>
+        <Text size="xs" muted truncate>{def.instanceUrl}</Text>
+        <Text size="xs" muted truncate>Default for {s.cwd ?? 'this project'}</Text>
       </Stack>
     </Callout>
   )
 }
 
-function OrgRow({ o, busy, cwd }: { o: OrgInfo; busy: boolean; cwd: string }) {
+function OrgItem({ o, busy, cwd }: { o: OrgInfo; busy: boolean; cwd: string }) {
   const deleting = read(confirmDelete) === o.alias
   const loggingOut = read(confirmLogout) === o.alias
   const canDelete = o.type === 'sandbox' || o.type === 'scratch'
+  const draft = read(renameValue)[o.alias] ?? o.alias
+  const renamed = draft.trim()
+  const canRename = renamed !== '' && renamed !== o.alias && !renamed.startsWith('-') && !renamed.includes('=')
   return (
-    <Card title={o.alias} description={o.username}>
-      <Stack gap="xs">
+    <Box direction="column" gap="xs" paddingY="sm">
+      <Row gap="xs" align="center" wrap justify="between">
+        <Text weight="semibold" truncate>{o.alias}</Text>
         <Row gap="xs" wrap>
           <Badge tone={TYPE_TONE[o.type]}>{TYPE_LABEL[o.type]}</Badge>
-          {o.isProjectDefault ? <Badge tone="accent">DEFAULT</Badge> : null}
-          <Badge tone={o.connected ? 'success' : 'warning'}>{o.connected ? 'Connected' : 'Not connected'}</Badge>
+          {o.isProjectDefault ? <Badge tone="accent">Default</Badge> : null}
+          {o.connected ? null : <Badge tone="warning">Not connected</Badge>}
         </Row>
-        <Row gap="xs" wrap>
-          {!o.isProjectDefault && o.connected ? (
-            <Button size="sm" disabled={busy} onPress={() => run(plugin.request('sf.setDefault', { alias: o.alias, cwd }))}>Set default</Button>
-          ) : null}
-          <Button size="sm" variant="ghost" disabled={busy} onPress={() => run(plugin.request('sf.relogin', { alias: o.alias }))}>
-            {o.connected ? 'Re-login' : 'Re-login (expired)'}
-          </Button>
-          <Button size="sm" variant="ghost" disabled={busy} onPress={() => set(confirmLogout, o.alias)}>Remove login</Button>
-          {canDelete ? (
-            <Button size="sm" variant="ghost" tone="danger" disabled={busy} onPress={() => set(confirmDelete, o.alias)}>Delete org…</Button>
-          ) : null}
-        </Row>
-        {loggingOut ? (
-          <Callout tone="warning" title={`Remove local login for ${o.alias}?`}>
-            <Text size="xs">Only forgets the login on this machine. The org itself is not touched.</Text>
-            <Row gap="xs">
-              <Button size="sm" tone="danger" onPress={() => run(plugin.request('sf.logout', { alias: o.alias }))}>Remove login</Button>
-              <Button size="sm" variant="ghost" onPress={() => set(confirmLogout, null)}>Cancel</Button>
-            </Row>
-          </Callout>
+      </Row>
+      <Text size="xs" muted truncate>{o.username}</Text>
+      <Row gap="xs" wrap>
+        {!o.isProjectDefault && o.connected ? (
+          <Button size="sm" variant="outline" disabled={busy} onPress={() => run(plugin.request('sf.setDefault', { alias: o.alias, cwd }))}>Set default</Button>
         ) : null}
-        {deleting ? (
-          <Callout tone="danger" title={`Delete ${o.alias} permanently?`}>
-            <Stack gap="xs">
-              <Text size="xs">This destroys the {TYPE_LABEL[o.type]} org in Salesforce. Type the alias to confirm.</Text>
-              <Input label="Alias" value={read(typedAlias)} placeholder={o.alias} onChange={(v) => set(typedAlias, v)} />
-              <Row gap="xs">
-                <Button size="sm" tone="danger" disabled={read(typedAlias) !== o.alias}
-                  onPress={() => run(plugin.request('sf.delete', { alias: o.alias, confirmAlias: read(typedAlias) }))}>Delete org</Button>
-                <Button size="sm" variant="ghost" onPress={() => { set(confirmDelete, null); set(typedAlias, '') }}>Cancel</Button>
-              </Row>
-            </Stack>
-          </Callout>
-        ) : null}
-      </Stack>
-    </Card>
+        {o.connected ? <Button size="sm" variant="ghost" icon="open-external" disabled={busy} onPress={() => run(plugin.request('sf.open', { alias: o.alias }))}>Open</Button> : null}
+        <Button size="sm" variant="ghost" disabled={busy} onPress={() => run(plugin.request('sf.relogin', { alias: o.alias }))}>
+          {o.connected ? 'Re-login' : 'Re-login (expired)'}
+        </Button>
+      </Row>
+      <Collapsible title="Manage">
+        <Stack gap="sm">
+          <Input label="Alias (label)" value={draft} onChange={(v) => set(renameValue, { ...read(renameValue), [o.alias]: v })} />
+          <Row gap="xs" wrap>
+            <Button size="sm" disabled={busy || !canRename} onPress={() => run(plugin.request('sf.rename', { alias: o.alias, newAlias: renamed }))}>Rename</Button>
+          </Row>
+          <Text size="xs" muted>Other projects that point at "{o.alias}" will show "unknown" until you set a new default there.</Text>
+          <Row gap="xs" wrap>
+            <Button size="sm" variant="ghost" tone="danger" disabled={busy} onPress={() => set(confirmLogout, o.alias)}>Remove login</Button>
+            {canDelete ? <Button size="sm" variant="ghost" tone="danger" disabled={busy} onPress={() => set(confirmDelete, o.alias)}>Delete org…</Button> : null}
+          </Row>
+          {loggingOut ? (
+            <Callout tone="warning" title={`Remove local login for ${o.alias}?`}>
+              <Stack gap="xs">
+                <Text size="xs">Only forgets the login on this machine. The org itself is not touched.</Text>
+                <Row gap="xs" wrap>
+                  <Button size="sm" tone="danger" onPress={() => run(plugin.request('sf.logout', { alias: o.alias }))}>Remove login</Button>
+                  <Button size="sm" variant="ghost" onPress={() => set(confirmLogout, null)}>Cancel</Button>
+                </Row>
+              </Stack>
+            </Callout>
+          ) : null}
+          {deleting ? (
+            <Callout tone="danger" title={`Delete ${o.alias} permanently?`}>
+              <Stack gap="xs">
+                <Text size="xs">This destroys the {TYPE_LABEL[o.type]} org in Salesforce. Type the alias to confirm.</Text>
+                <Input label="Alias" value={read(typedAlias)} placeholder={o.alias} onChange={(v) => set(typedAlias, v)} />
+                <Row gap="xs" wrap>
+                  <Button size="sm" tone="danger" disabled={read(typedAlias) !== o.alias}
+                    onPress={() => run(plugin.request('sf.delete', { alias: o.alias, confirmAlias: read(typedAlias) }))}>Delete org</Button>
+                  <Button size="sm" variant="ghost" onPress={() => { set(confirmDelete, null); set(typedAlias, '') }}>Cancel</Button>
+                </Row>
+              </Stack>
+            </Callout>
+          ) : null}
+        </Stack>
+      </Collapsible>
+    </Box>
+  )
+}
+
+function OrgList({ orgs, busy, cwd }: { orgs: OrgInfo[]; busy: boolean; cwd: string }) {
+  return (
+    <Stack gap="none">
+      {orgs.map((o, i) => (
+        <Stack key={o.username} gap="none">
+          {i > 0 ? <Separator /> : null}
+          <OrgItem o={o} busy={busy} cwd={cwd} />
+        </Stack>
+      ))}
+    </Stack>
   )
 }
 
@@ -105,13 +135,14 @@ function AddOrg({ busy }: { busy: boolean }) {
   const alias = read(addAlias).trim()
   const valid = alias !== '' && !alias.startsWith('-') && (kind !== 'custom' || /^https:\/\/\S+$/.test(read(addUrl)))
   return (
-    <Card title="Add org">
+    <Box direction="column" gap="xs" paddingY="sm">
+      <Heading level={3}>Add org</Heading>
       <Stack gap="xs">
         <Input label="Alias" value={read(addAlias)} onChange={(v) => set(addAlias, v)} />
         <Select label="Login" value={kind} onChange={(v) => set(addKind, v as 'production' | 'sandbox' | 'custom')}
           options={[{ value: 'sandbox', label: 'Sandbox (test.salesforce.com)' }, { value: 'production', label: 'Production / Dev Edition (login.salesforce.com)' }, { value: 'custom', label: 'Custom domain…' }]} />
         {kind === 'custom' ? <Input label="Instance URL" placeholder="https://acme.my.salesforce.com" value={read(addUrl)} onChange={(v) => set(addUrl, v)} /> : null}
-        <Row gap="xs">
+        <Row gap="xs" wrap>
           <Button disabled={!valid || busy} onPress={async () => {
             await run(plugin.request('sf.add', { alias, loginKind: kind, url: read(addUrl) }))
             set(addOpen, false); set(addAlias, ''); set(addUrl, '')
@@ -119,7 +150,7 @@ function AddOrg({ busy }: { busy: boolean }) {
           <Button variant="ghost" onPress={() => set(addOpen, false)}>Cancel</Button>
         </Row>
       </Stack>
-    </Card>
+    </Box>
   )
 }
 
@@ -132,14 +163,14 @@ export default function Panel() {
   const expired = s.orgs.filter((o) => o.type === 'expired')
   return (
     <Stack gap="md">
-      <Row justify="between">
+      <Row justify="between" align="center" wrap>
         <Heading level={2}>Salesforce Orgs</Heading>
-        <Button size="sm" variant="ghost" icon="refresh" tooltip="Refresh" disabled={busy} onPress={() => run(plugin.request('sf.refresh').then((n) => { set(state, n); return { ok: true, message: 'Refreshed' } }))} />
+        <IconButton icon="refresh" label="Refresh" variant="ghost" size="sm" disabled={busy} onPress={() => run(plugin.request('sf.refresh').then((n) => { set(state, n); return { ok: true, message: 'Refreshed' } }))} />
       </Row>
       <CurrentOrg s={s} />
       {s.busy ? <Text muted size="xs">{s.busy}… (a browser window may open)</Text> : null}
       {msg ? <Callout tone={msg.ok ? 'success' : 'danger'}>{msg.message}</Callout> : null}
-      <Stack gap="xs">{live.map((o) => <OrgRow key={o.username} o={o} busy={busy} cwd={s.cwd ?? ''} />)}</Stack>
+      <OrgList orgs={live} busy={busy} cwd={s.cwd ?? ''} />
       <AddOrg busy={busy} />
       {expired.length > 0 ? (
         <Stack gap="xs">
@@ -158,7 +189,7 @@ export default function Panel() {
               </Stack>
             </Callout>
           ) : null}
-          {expired.map((o) => <OrgRow key={o.username} o={o} busy={busy} cwd={s.cwd ?? ''} />)}
+          <OrgList orgs={expired} busy={busy} cwd={s.cwd ?? ''} />
         </Stack>
       ) : null}
       <Text muted size="xs">Checked {s.checkedAt ? new Date(s.checkedAt).toLocaleTimeString() : '–'}. Default is stored in this project's .sf/config.json.</Text>

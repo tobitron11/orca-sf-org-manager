@@ -23,6 +23,8 @@ declare module 'orca' {
     'sf.relogin': { input: { alias: string }; output: ActionResult }
     'sf.logout': { input: { alias: string }; output: ActionResult }
     'sf.delete': { input: { alias: string; confirmAlias: string }; output: ActionResult }
+    'sf.rename': { input: { alias: string; newAlias: string }; output: ActionResult }
+    'sf.open': { input: { alias: string }; output: ActionResult }
     'sf.removeExpired': { output: ActionResult }
   }
   interface PluginPanelEvents {
