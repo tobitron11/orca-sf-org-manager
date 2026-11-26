@@ -8,3 +8,7 @@ Ruling: type detection = URL heuristics (orgfarm|trailsignup|trailblaze|storm-|d
 Ruling: Task 2 runSf = execFile wrapper, not terminal markers (spike) — simpler and robust; terminal/log capabilities not needed
 Task 2: complete (orca plugin test 12/12)
 Task 5a: buildAction complete (delete guard, no --global) 12/12
+Task 3: complete (status bar verified by screenshot; live setDefault round-trip verified, default restored to capstone-final)
+Task 4: complete (panel rendered via orca plugin shot; check ok)
+Task 5: complete (actions tested; destructive actions NOT live-tested)
+Task 6: README written

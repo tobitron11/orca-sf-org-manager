@@ -1,14 +1,19 @@
-# Salesforce Org Manager
+# Salesforce Org Manager (Orca plugin)
 
-A right-sidebar panel (`src/panel.tsx`) and the plugin's own worker (`src/worker.ts`). The panel asks with `plugin.request`, the worker answers with `orca.panels.handle`, keeps the total in `orca.storage` and tells every open panel with `orca.panels.post`; `src/protocol.ts` types both sides. Orca transpiles both files when they load, so there is no build step: save and the panel or worker reloads (a worker reload drops its in-memory state, so keep what must last in storage). `orca plugin test .` runs `src/panel.test.tsx` and `src/worker.test.ts` in Node with `orca/testing`, and `orca plugin check .` renders the panel with the worker in each `src/panel.check.ts` scenario; `npx tsc -p .` type-checks against the typings `orca plugin types .` writes to `.orca/types/`. With the folder loaded, `orca plugin dev request . counter.add --data '{"by":1}'` calls the worker as the panel does.
+Shows which Salesforce org the focused worktree targets (status bar + sidebar panel) and manages authenticated orgs.
 
-## Develop
+- **Status bar:** `alias · Sandbox` (green), `Dev/Demo`/`Scratch` (accent), `⚠ alias · PRODUCTION` (red), expired/unknown (amber). Click toggles the right sidebar.
+- **Panel:** set the project default (`sf config set target-org`, project-local only), add an org (browser login), re-login, remove login, delete scratch/sandbox orgs (type alias to confirm), remove all expired logins.
+- Refreshes on enable, on workspace changes and every 60 s. Production is never deletable from here. The plugin only runs read-only `sf` commands on its own; writes happen only on button presses.
 
-```sh
-orca plugin validate .
-orca plugin dev watch .    # loads this folder into Orca and prints its logs and reloads; Ctrl-C unloads it
+## Install (dev)
 ```
+orca plugin dev load ~/orca-plugins/sf-org-manager        # prints a fingerprint
+orca plugin dev load ~/orca-plugins/sf-org-manager --approve <fingerprint>
+```
+It is a `trusted-worker`: it runs `sf` as a child process with your user rights.
 
-Orca names the publisher after where the plugin is installed from: the GitHub or GitLab owner of
-its repository, or `local` for a folder. See
-https://github.com/stablyai/orca/blob/main/docs/reference/plugin-authoring.md.
+## Limits
+- Org type is inferred (sandbox/scratch flags + instance URL pattern). `isSandbox: false` alone is not production: demo orgs (orgfarm/trailsignup/trailblaze/storm) are shown as Dev/Demo. An unrecognised non-sandbox org is shown as PRODUCTION (fails loud).
+- The status bar cannot open a picker; click opens the sidebar.
+- v2 idea: hook that warns/blocks `sf project deploy` against a production default.
