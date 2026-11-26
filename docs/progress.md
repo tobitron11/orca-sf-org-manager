@@ -6,3 +6,5 @@ Ruling: status bar click = command with action sidebar.right.toggle (no picker a
 Task 1: complete (spike.md; verified sf via worker + statusBar.update screenshot)
 Ruling: type detection = URL heuristics (orgfarm|trailsignup|trailblaze|storm-|dev-ed => devedition; isSandbox/isScratch flags; else production) — isSandbox false for demo orgs — misclassified demo as red = noisy, never as green
 Ruling: Task 2 runSf = execFile wrapper, not terminal markers (spike) — simpler and robust; terminal/log capabilities not needed
+Task 2: complete (orca plugin test 12/12)
+Task 5a: buildAction complete (delete guard, no --global) 12/12

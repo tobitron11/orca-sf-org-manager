@@ -38,6 +38,11 @@
         "icon": "cloud",
         "command": "sf-org.open"
       }
+    ],
+    "events": [
+      {
+        "on": "workspace.changed"
+      }
     ]
   },
   "capabilities": [

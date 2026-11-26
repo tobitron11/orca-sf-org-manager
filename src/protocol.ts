@@ -1,15 +1,30 @@
 // The panel <-> worker contract, declared once: src/panel.tsx and src/worker.ts both read it.
-export {}
+import type { OrgInfo } from './org-model'
+
+export type SfState = {
+  ok: boolean
+  orgs: OrgInfo[]
+  defaultAlias: string | null
+  defaultSource: string | null
+  checkedAt: number
+  cwd: string | null
+  error: string | null
+  busy: string | null
+}
+export type ActionResult = { ok: boolean; message: string }
 
 declare module 'orca' {
   interface PluginRequests {
-    /** The total the worker keeps in storage. */
-    'counter.get': { output: { total: number } }
-    /** Adds `by` to the stored total and answers the new total. */
-    'counter.add': { input: { by: number }; output: { total: number } }
+    'sf.state': { output: SfState }
+    'sf.refresh': { output: SfState }
+    'sf.setDefault': { input: { alias: string }; output: ActionResult }
+    'sf.add': { input: { alias: string; loginKind: 'production' | 'sandbox' | 'custom'; url: string }; output: ActionResult }
+    'sf.relogin': { input: { alias: string }; output: ActionResult }
+    'sf.logout': { input: { alias: string }; output: ActionResult }
+    'sf.delete': { input: { alias: string; confirmAlias: string }; output: ActionResult }
+    'sf.removeExpired': { output: ActionResult }
   }
   interface PluginPanelEvents {
-    /** Posted to every open panel after the total changes. */
-    'counter.changed': { total: number }
+    'sf.state': SfState
   }
 }
