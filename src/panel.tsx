@@ -1,6 +1,6 @@
 // Salesforce Org Manager panel: current org card + org list + management actions.
 import {
-  atom, Badge, Box, Button, Callout, Collapsible, Heading, IconButton, Input, plugin, read, Row, Select, Separator, set, Stack, Text,
+  atom, Badge, Box, Button, Callout, Code, Collapsible, Heading, IconButton, Input, plugin, read, Row, Select, Separator, set, Stack, Text,
   type PanelContext
 } from 'orca'
 import { TYPE_LABEL, TYPE_TONE, type OrgInfo } from './org-model'
@@ -12,6 +12,7 @@ const confirmDelete = atom<string | null>(null)
 const typedAlias = atom('')
 const confirmLogout = atom<string | null>(null)
 const confirmExpired = atom(false)
+const orgIds = atom<Record<string, string>>({})
 const renameValue = atom<Record<string, string>>({})
 const addOpen = atom(false)
 const addAlias = atom('')
@@ -66,8 +67,16 @@ function OrgItem({ o, busy, cwd, featured = false }: { o: OrgInfo; busy: boolean
           {o.connected ? 'Re-login' : 'Re-login (expired)'}
         </Button>
       </Row>
-      <Collapsible title="Manage">
+      <Collapsible title="Manage" onChange={(open) => {
+        if (!open || read(orgIds)[o.username]) return
+        void plugin.request('sf.display', { alias: o.alias }).then((r) =>
+          set(orgIds, { ...read(orgIds), [o.username]: r.ok && r.orgId ? r.orgId : `unavailable: ${r.message}` }))
+      }}>
         <Stack gap="sm">
+          <Row gap="xs" align="center" wrap>
+            <Text size="xs" muted>Org ID</Text>
+            <Code>{read(orgIds)[o.username] ?? 'loading…'}</Code>
+          </Row>
           <Input label="Alias (label)" value={draft} onChange={(v) => set(renameValue, { ...read(renameValue), [o.alias]: v })} />
           <Row gap="xs" wrap>
             <Button size="sm" disabled={busy || !canRename} onPress={() => run(plugin.request('sf.rename', { alias: o.alias, newAlias: renamed }))}>Rename</Button>

@@ -24,6 +24,7 @@ declare module 'orca' {
     'sf.logout': { input: { alias: string }; output: ActionResult }
     'sf.delete': { input: { alias: string; confirmAlias: string }; output: ActionResult }
     'sf.rename': { input: { alias: string; newAlias: string }; output: ActionResult }
+    'sf.display': { input: { alias: string }; output: { ok: boolean; orgId: string | null; message: string } }
     'sf.open': { input: { alias: string }; output: ActionResult }
     'sf.removeExpired': { output: ActionResult }
   }

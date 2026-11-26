@@ -240,3 +240,23 @@ test('open: opens a connected org by username, refuses expired orgs', async () =
   }
 })
 
+
+test('display: returns only the org id, never the access token; refuses unknown orgs', async () => {
+  const base = fakeExec('capstone-final')
+  const exec: Exec = async (f, a, o) =>
+    a[0] === 'org' && a[1] === 'display'
+      ? { stdout: JSON.stringify({ status: 0, result: { id: '00D000000000001AAA', accessToken: 'SECRET', username: 'x' } }), stderr: '', code: 0 }
+      : base(f, a, o)
+  const w = await mountWorker(mod(createActivate(exec)), { host: host() })
+  try {
+    await w.request('sf.refresh')
+    const r: any = await w.request('sf.display', { alias: 'capstone-final' })
+    assert.equal(r.ok, true)
+    assert.equal(r.orgId, '00D000000000001AAA')
+    assert.equal(JSON.stringify(r).includes('SECRET'), false)
+    const bad: any = await w.request('sf.display', { alias: 'nope' })
+    assert.equal(bad.ok, false)
+  } finally {
+    await w.deactivate()
+  }
+})

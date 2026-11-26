@@ -177,6 +177,15 @@ export function createActivate(exec: Exec = defaultExec) {
         return { ok: true, message: `Renamed ${alias} to ${n}` }
       })
     )
+    // Read-only; deliberately returns the id alone. `org display` also prints the access token.
+    orca.panels.handle('sf.display', async ({ alias }) => {
+      const org = find(alias)
+      if (!state.ok || !org) return { ok: false, orgId: null, message: `Unknown org "${alias}"` }
+      const r = await runSf(['org', 'display', '--target-org', org.username], state.cwd ?? undefined, exec)
+      if (!r.ok) return { ok: false, orgId: null, message: r.reason === 'sf-error' ? r.message ?? 'sf error' : r.reason }
+      const id = (r.json as { result?: { id?: unknown } } | null)?.result?.id
+      return typeof id === 'string' ? { ok: true, orgId: id, message: '' } : { ok: false, orgId: null, message: 'No org id in sf output' }
+    })
     orca.panels.handle('sf.open', ({ alias }) =>
       queue(async () => {
         if (!(await fresh())) return unavailable
