@@ -6,12 +6,12 @@ Status: DRAFT, waiting for approval. Date: 2026-11-26.
 Tobias works in Orca with several worktrees and 16 authenticated Salesforce orgs. He wants to
 **never accidentally write to the wrong org**, so the org that the current project/worktree
 targets must be visible at all times. He also wants to manage authenticated orgs from inside
-Orca: add, re-login (refresh), remove/delete, select default.
+Orca: add, re-login (refresh), remove login, select default.
 
 ## Goals
 - Always-visible indicator of the active org for the focused worktree, colored by org type
   (Production red + "PRODUCTION", Sandbox green, Scratch/Dev Edition blue, expired grey/amber).
-- Panel to list all orgs with status, set project default, add, re-login, remove, delete.
+- Panel to list all orgs with status, set project default, add, re-login, remove login.
 - Setting the default only ever changes the *project-local* default (`sf config set target-org`
   without `--global`).
 
@@ -22,7 +22,7 @@ Orca: add, re-login (refresh), remove/delete, select default.
 
 ## Anti-goals
 - A state display that can be stale or wrong (worse than none). If unsure, show "unknown".
-- Destructive action by accident: "Remove login" and "Delete org" are separate actions.
+- Destructive action by accident: Org deletion is deliberately not offered; "Remove login" only forgets the login locally.
 
 ## Constraints (verified in Orca 1.4.x bundle)
 - Plugins have no process-exec or network capability. `sf` can only be run through a terminal
@@ -54,8 +54,8 @@ Orca: add, re-login (refresh), remove/delete, select default.
   "Remove all expired", "Add org" (Production / Sandbox / Custom domain).
 - Actions (all via terminal): set default `sf config set target-org <alias>`; add
   `sf org login web --alias <a> [--instance-url <u>]`; re-login = same on an existing alias;
-  remove login `sf org logout --target-org <a> --no-prompt` (after confirm); delete
-  `sf org delete scratch|sandbox` (never offered for production; user must type the alias).
+  remove login `sf org logout --target-org <a> --no-prompt` (after confirm). Org deletion is
+  intentionally not offered.
 - Org type derived from `sf org list --json` fields (`isSandbox`, `isScratch`, instance URL);
   production = anything not sandbox/scratch/dev-edition-trial.
 

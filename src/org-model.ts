@@ -80,6 +80,11 @@ export const TYPE_TONE: Record<OrgType, Tone> = {
 export type StatusView = { text: string; tone: Tone; tooltip: string; icon: 'cloud' | 'warning' }
 
 /** `loaded` false = the last refresh failed: say so instead of guessing. */
+export const NOT_PROJECT_VIEW: StatusView = {
+  text: 'Not a Salesforce project', tone: 'neutral', icon: 'warning',
+  tooltip: 'No sfdx-project.json in this folder. Open the panel to create the Salesforce scaffold.'
+}
+
 export function statusFor(orgs: OrgInfo[], loaded: boolean, targetOrg: string | null = null, source: string | null = null): StatusView {
   if (!loaded) return { text: 'Org: unknown', tone: 'warning', tooltip: 'Could not read Salesforce orgs (is `sf` installed?)', icon: 'warning' }
   const def = orgs.find((o) => o.isProjectDefault)

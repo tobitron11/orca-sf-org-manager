@@ -45,11 +45,3 @@ test('buildAction never sets the global default and rejects unsafe input', () =>
   assert.throws(() => buildAction({ kind: 'setDefault', alias: '-g' }))
 })
 
-test('delete only for sandbox/scratch and only with the typed alias', () => {
-  assert.deepEqual(buildAction({ kind: 'delete', org: org('scratch', 's'), confirmAlias: 's' }), ['org', 'delete', 'scratch', '--target-org', 'u', '--no-prompt'])
-  assert.deepEqual(buildAction({ kind: 'delete', org: org('sandbox', 'sb'), confirmAlias: 'sb' }), ['org', 'delete', 'sandbox', '--target-org', 'u', '--no-prompt'])
-  assert.throws(() => buildAction({ kind: 'delete', org: org('production', 'p'), confirmAlias: 'p' }))
-  assert.throws(() => buildAction({ kind: 'delete', org: org('devedition', 'd'), confirmAlias: 'd' }))
-  assert.throws(() => buildAction({ kind: 'delete', org: org('expired', 'e'), confirmAlias: 'e' }))
-  assert.throws(() => buildAction({ kind: 'delete', org: org('sandbox', 'sb'), confirmAlias: 'nope' }))
-})

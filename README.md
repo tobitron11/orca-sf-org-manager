@@ -3,7 +3,7 @@
 Shows which Salesforce org the focused worktree targets (status bar + sidebar panel) and manages authenticated orgs.
 
 - **Status bar:** `alias · Sandbox` (green), `Dev/Demo`/`Scratch` (accent), `⚠ alias · PRODUCTION` (red), expired/unknown (amber). Click toggles the right sidebar.
-- **Panel:** set the project default (`sf config set target-org`, project-local only), add an org (browser login), re-login, remove login, delete scratch/sandbox orgs (type alias to confirm), remove all expired logins.
+- **Panel:** set the project default (`sf config set target-org`, project-local only), add an org (browser login), re-login, remove login, remove all expired logins.
 - Refreshes on enable, on workspace changes and every 60 s. Production is never deletable from here. The plugin only runs read-only `sf` commands on its own; writes happen only on button presses.
 
 ## Install (dev)

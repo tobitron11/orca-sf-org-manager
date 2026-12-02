@@ -1,6 +1,7 @@
 import { assert, mockHost, mountWorker, test } from 'orca/testing'
-import { createActivate, deactivate } from './worker'
+import { createActivate as realCreate, deactivate } from './worker'
 import type { Exec } from './sf'
+const createActivate = (exec: Exec, isProject = true) => realCreate(exec, async () => isProject)
 
 const org = (alias: string, o: Record<string, unknown> = {}) => ({
   alias, username: `${alias}@x.com`, isSandbox: true, isScratch: false, connectedStatus: 'Connected',
@@ -78,22 +79,6 @@ test('setDefault quotes nothing, runs project-local in cwd and refuses unknown a
   assert.equal(calls.some((c) => c.includes('--global')), false)
   const bad: any = await w.request('sf.setDefault', { alias: 'nope', cwd: '/proj' })
   assert.equal(bad.ok, false)
-  await w.deactivate()
-})
-
-test('delete is refused for production, dev/demo and expired orgs; wrong typed alias refused', async () => {
-  const calls: string[][] = []
-  const w = await mountWorker(mod(createActivate(fakeExec('capstone-final', calls))), { host: host() })
-  await w.request('sf.refresh')
-  for (const alias of ['prod-org', 'Data 360 Lab', 'old']) {
-    const r: any = await w.request('sf.delete', { alias, confirmAlias: alias })
-    assert.equal(r.ok, false)
-  }
-  assert.equal((await w.request('sf.delete', { alias: 'capstone-final', confirmAlias: 'x' }) as any).ok, false)
-  assert.equal(calls.some((c) => c[1] === 'delete'), false)
-  const ok: any = await w.request('sf.delete', { alias: 'capstone-final', confirmAlias: 'capstone-final' })
-  assert.equal(ok.ok, true)
-  assert.deepEqual(calls.find((c) => c[1] === 'delete'), ['org', 'delete', 'sandbox', '--target-org', 'capstone-final@x.com', '--no-prompt', '--json'])
   await w.deactivate()
 })
 
@@ -273,6 +258,67 @@ test('a global target-org is flagged in the status bar and the state source is G
     const s: any = await w.request('sf.refresh')
     assert.equal(s.defaultSource, 'Global')
     assert.match((h.callsOf('statusBar.update').at(-1) as any).text, /\(global\)/)
+  } finally {
+    await w.deactivate()
+  }
+})
+
+test('outside an sf project the status bar says so and no global default is presented', async () => {
+  const h = host()
+  const w = await mountWorker(mod(createActivate(fakeExec('capstone-final'), false)), { host: h })
+  try {
+    const s: any = await w.request('sf.refresh')
+    assert.equal(s.isProject, false)
+    assert.equal(s.defaultAlias, null)
+    assert.equal((h.callsOf('statusBar.update').at(-1) as any).text, 'Not a Salesforce project')
+  } finally {
+    await w.deactivate()
+  }
+})
+
+test('add with setDefault pins the new org afterwards', async () => {
+  const calls: string[][] = []
+  const base = fakeExec('capstone-final', calls)
+  const w = await mountWorker(mod(createActivate(base)), { host: host() })
+  try {
+    const r: any = await w.request('sf.add', { alias: 'fresh', loginKind: 'sandbox', url: '', setDefault: true })
+    assert.equal(r.ok, true)
+    assert.ok(calls.some((a) => a.join(' ').includes('config set target-org fresh')))
+  } finally {
+    await w.deactivate()
+  }
+})
+
+test('cancel aborts a running login and frees the queue for the next add', async () => {
+  const base = fakeExec('capstone-final')
+  const exec: Exec = (f, a, o) =>
+    a[0] === 'org' && a[1] === 'login' && o.signal
+      ? new Promise((resolve) => o.signal!.addEventListener('abort', () => resolve({ stdout: '', stderr: '', code: 'ABORTED' })))
+      : base(f, a, o)
+  const w = await mountWorker(mod(createActivate(exec)), { host: host() })
+  try {
+    const login: Promise<any> = w.request('sf.add', { alias: 'fresh', loginKind: 'sandbox', url: '' })
+    await new Promise((r) => setTimeout(r, 50))
+    const c: any = await w.request('sf.cancel')
+    assert.equal(c.ok, true)
+    const r = await login
+    assert.equal(r.ok, false)
+    assert.match(r.message, /cancelled/)
+    const next: any = await w.request('sf.cancel')
+    assert.equal(next.ok, false)
+  } finally {
+    await w.deactivate()
+  }
+})
+
+test('scaffold generates a standard project (with --manifest on request) in a temp dir, not in the folder', async () => {
+  const calls: string[][] = []
+  const w = await mountWorker(mod(createActivate(fakeExec('capstone-final', calls), false)), { host: host() })
+  try {
+    await w.request('sf.scaffold', { manifest: true })
+    const gen = calls.find((a) => a[0] === 'template')!
+    assert.ok(gen.includes('--manifest') && gen.includes('standard'))
+    assert.notEqual(gen[gen.indexOf('--output-dir') + 1], '/proj')
   } finally {
     await w.deactivate()
   }

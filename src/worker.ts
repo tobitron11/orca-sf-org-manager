@@ -1,16 +1,19 @@
 // Salesforce Org Manager worker: reads `sf` state for the focused workspace, drives the status bar,
 // answers the panel. `sf` runs as a child process (trusted-worker); nothing here writes to an org
 // except the explicit user actions built in actions.ts.
+import { access, cp, mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { basename, join } from 'node:path'
 import type { OrcaWorkerApi } from 'orca/worker'
 import { buildAction, type Action } from './actions'
-import { parseOrgList, parseTargetOrg, statusFor, type OrgInfo } from './org-model'
+import { NOT_PROJECT_VIEW, parseOrgList, parseTargetOrg, statusFor, type OrgInfo } from './org-model'
 import type { ActionResult, SfState } from './protocol'
 import { defaultExec, runSf, type Exec } from './sf'
 
 const REFRESH_MS = 60_000
 const LOGIN_TIMEOUT_MS = 300_000
 
-const EMPTY: SfState = { ok: false, orgs: [], defaultAlias: null, defaultSource: null, targetOrg: null, checkedAt: 0, cwd: null, error: null, busy: null }
+const EMPTY: SfState = { ok: false, orgs: [], defaultAlias: null, defaultSource: null, targetOrg: null, checkedAt: 0, cwd: null, error: null, busy: null, cancellable: false, isProject: true }
 
 let timer: ReturnType<typeof setInterval> | undefined
 export function deactivate(): void {
@@ -18,13 +21,16 @@ export function deactivate(): void {
   timer = undefined
 }
 
-export function createActivate(exec: Exec = defaultExec) {
+const fsIsProject = (cwd: string): Promise<boolean> => access(join(cwd, 'sfdx-project.json')).then(() => true, () => false)
+
+export function createActivate(exec: Exec = defaultExec, isProjectDir: (cwd: string) => Promise<boolean> = fsIsProject) {
   return function activate(orca: OrcaWorkerApi): void {
     let state: SfState = { ...EMPTY }
     let busyLabel: string | null = null
     let actionChain: Promise<unknown> = Promise.resolve()
     let inflight: Promise<SfState> | null = null
     let dirty = false
+    let abort: AbortController | null = null
 
     /** Actions run one at a time; refreshes are NOT queued behind them (a login can take minutes). */
     const queue = <T>(job: () => Promise<T>): Promise<T> => {
@@ -49,7 +55,7 @@ export function createActivate(exec: Exec = defaultExec) {
     }
 
     async function publish(): Promise<void> {
-      const view = statusFor(state.orgs, state.ok, state.targetOrg, state.defaultSource)
+      const view = state.ok && !state.isProject ? NOT_PROJECT_VIEW : statusFor(state.orgs, state.ok, state.targetOrg, state.defaultSource)
       await orca.host
         .call('statusBar.update', { id: 'sf-org', text: view.text, tone: view.tone, tooltip: view.tooltip, icon: view.icon })
         .catch((e) => orca.log(`statusBar.update failed: ${String(e)}`))
@@ -59,7 +65,7 @@ export function createActivate(exec: Exec = defaultExec) {
     async function doRefresh(): Promise<void> {
       const cwd = await resolveCwd()
       const fail = (error: string) => {
-        state = { ...EMPTY, cwd, checkedAt: Date.now(), error, busy: busyLabel }
+        state = { ...EMPTY, cwd, checkedAt: Date.now(), error, busy: busyLabel, cancellable: abort !== null }
       }
       if (!cwd) {
         fail('no local workspace focused')
@@ -69,10 +75,12 @@ export function createActivate(exec: Exec = defaultExec) {
         if (!cfg.ok && cfg.reason !== 'sf-error') fail(`config read: ${cfg.reason}`)
         else if (!list.ok) fail(list.reason === 'sf-error' ? list.message : list.reason)
         else {
-          const target = cfg.ok ? parseTargetOrg(cfg.json) : { value: null, source: null }
+          const isProject = await isProjectDir(cwd)
+          // Outside a project a global target-org is not "this project's" org: never present it as one.
+          const target = cfg.ok && isProject ? parseTargetOrg(cfg.json) : { value: null, source: null }
           const orgs = parseOrgList(list.json, target.value)
           const def = orgs.find((o) => o.isProjectDefault)
-          state = { ok: true, orgs, defaultAlias: def?.alias ?? null, defaultSource: target.source, targetOrg: target.value, checkedAt: Date.now(), cwd, error: null, busy: busyLabel }
+          state = { ok: true, orgs, defaultAlias: def?.alias ?? null, defaultSource: target.source, targetOrg: target.value, checkedAt: Date.now(), cwd, error: null, busy: busyLabel, cancellable: abort !== null, isProject }
         }
       }
       await publish()
@@ -101,7 +109,7 @@ export function createActivate(exec: Exec = defaultExec) {
     const unavailable: ActionResult = { ok: false, message: 'Org state is unavailable; refresh first' }
     const missing = (alias: string): ActionResult => ({ ok: false, message: `Unknown org "${alias}"` })
 
-    async function act(a: Action, label: string, timeoutMs = 20_000): Promise<ActionResult> {
+    async function act(a: Action, label: string, timeoutMs = 20_000, cancellable = false): Promise<ActionResult> {
       let args: string[]
       try {
         args = buildAction(a)
@@ -109,13 +117,18 @@ export function createActivate(exec: Exec = defaultExec) {
         return { ok: false, message: (e as Error).message }
       }
       busyLabel = label
-      state = { ...state, busy: label }
+      const ctl = cancellable ? new AbortController() : null
+      abort = ctl
+      state = { ...state, busy: label, cancellable }
       orca.panels.post('sf.state', state)
       try {
-        const r = await runSf(args, state.cwd ?? undefined, exec, timeoutMs)
-        return r.ok ? { ok: true, message: `${label}: done` } : { ok: false, message: `${label}: ${r.reason === 'sf-error' ? r.message : r.reason}` }
+        const r = await runSf(args, state.cwd ?? undefined, exec, timeoutMs, ctl?.signal)
+        if (r.ok) return { ok: true, message: `${label}: done` }
+        if (r.reason === 'cancelled') return { ok: false, message: `${label}: cancelled` }
+        return { ok: false, message: `${label}: ${r.reason === 'sf-error' ? r.message : r.reason}` }
       } finally {
         busyLabel = null
+        abort = null
         await refresh()
       }
     }
@@ -136,20 +149,55 @@ export function createActivate(exec: Exec = defaultExec) {
         return find(alias) ? act({ kind: 'setDefault', alias }, `Set default ${alias}`) : missing(alias)
       })
     )
-    orca.panels.handle('sf.add', ({ alias, loginKind, url }) =>
+    // Not queued: it must get past the login that is holding the queue. Killing `sf` frees its callback port.
+    orca.panels.handle('sf.cancel', () => {
+      if (!abort) return { ok: false, message: 'Nothing to cancel' }
+      abort.abort()
+      return { ok: true, message: 'Login cancelled' }
+    })
+    orca.panels.handle('sf.add', ({ alias, loginKind, url, setDefault }) =>
       queue(async () => {
         if (!(await fresh())) return unavailable
         if (state.orgs.some((o) => o.alias === alias || o.username === alias)) {
           return { ok: false, message: `"${alias}" already exists. Use Re-login instead of adding it again.` }
         }
-        return act({ kind: 'add', alias, loginKind, url }, `Add ${alias}`, LOGIN_TIMEOUT_MS)
+        const added = await act({ kind: 'add', alias, loginKind, url }, `Add ${alias}`, LOGIN_TIMEOUT_MS, true)
+        if (!added.ok || !setDefault || !state.isProject) return added
+        const pinned = await act({ kind: 'setDefault', alias }, `Set default ${alias}`)
+        return pinned.ok ? { ok: true, message: `Added ${alias} and set it as this project's default` } : { ok: false, message: `Added ${alias}, but ${pinned.message}` }
+      })
+    )
+    orca.panels.handle('sf.scaffold', ({ manifest }) =>
+      queue(async () => {
+        if (!(await fresh())) return unavailable
+        const cwd = state.cwd
+        if (!cwd) return unavailable
+        if (state.isProject) return { ok: false, message: 'This folder already is a Salesforce project' }
+        // Generate with the real `sf` template in a temp dir, then copy in without overwriting anything.
+        const name = basename(cwd).replace(/[^A-Za-z0-9_-]/g, '-').replace(/^-+/, '') || 'sf-project'
+        const tmp = await mkdtemp(join(tmpdir(), 'sf-scaffold-'))
+        busyLabel = 'Create Salesforce project'
+        state = { ...state, busy: busyLabel }
+        orca.panels.post('sf.state', state)
+        try {
+          const r = await runSf(['template', 'generate', 'project', '--name', name, '--template', 'standard', ...(manifest ? ['--manifest'] : []), '--output-dir', tmp], tmp, exec, 60_000)
+          if (!r.ok) return { ok: false, message: `Create project: ${r.reason === 'sf-error' ? r.message : r.reason}` }
+          await cp(join(tmp, name), cwd, { recursive: true, force: false, errorOnExist: false })
+          return { ok: true, message: 'Salesforce project created in this folder' }
+        } catch (e) {
+          return { ok: false, message: `Create project: ${(e as Error).message}` }
+        } finally {
+          busyLabel = null
+          await rm(tmp, { recursive: true, force: true }).catch(() => undefined)
+          await refresh()
+        }
       })
     )
     orca.panels.handle('sf.relogin', ({ alias }) =>
       queue(async () => {
         if (!(await fresh())) return unavailable
         const org = find(alias)
-        return org ? act({ kind: 'relogin', org }, `Re-login ${alias}`, LOGIN_TIMEOUT_MS) : missing(alias)
+        return org ? act({ kind: 'relogin', org }, `Re-login ${alias}`, LOGIN_TIMEOUT_MS, true) : missing(alias)
       })
     )
     orca.panels.handle('sf.logout', ({ alias }) =>
@@ -191,13 +239,6 @@ export function createActivate(exec: Exec = defaultExec) {
         if (!(await fresh())) return unavailable
         const org = find(alias)
         return org ? act({ kind: 'open', org }, `Open ${alias}`, 30_000) : missing(alias)
-      })
-    )
-    orca.panels.handle('sf.delete', ({ alias, confirmAlias }) =>
-      queue(async () => {
-        if (!(await fresh())) return unavailable
-        const org = find(alias)
-        return org ? act({ kind: 'delete', org, confirmAlias }, `Delete ${alias}`, 120_000) : missing(alias)
       })
     )
     orca.panels.handle('sf.removeExpired', () =>
