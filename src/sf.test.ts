@@ -1,5 +1,6 @@
 import { assert, test } from 'orca/testing'
-import { runSf, type Exec } from './sf'
+import { join } from 'node:path'
+import { resolveWindowsSf, runSf, type Exec } from './sf'
 import { buildAction } from './actions'
 
 const ok = (stdout: string): Exec => async () => ({ stdout, stderr: '', code: 0 })
@@ -24,6 +25,14 @@ test('runSf returns sf error JSON (non-zero exit) as failed with message', async
   const exec: Exec = async () => ({ stdout: '{"status":1,"message":"No authorization found"}', stderr: '', code: 1 })
   const r = await runSf(['org', 'logout'], '/p', exec)
   assert.deepEqual(r, { ok: false, reason: 'sf-error', message: 'No authorization found' })
+})
+
+test('resolveWindowsSf maps the npm sf.cmd shim to node + run.js (no shell)', () => {
+  const dir = 'C:\\npm'
+  const files = new Set([join(dir, 'sf.cmd'), join(dir, 'node_modules', '@salesforce', 'cli', 'bin', 'run.js')])
+  const r = resolveWindowsSf({ Path: 'C:\\other;' + dir }, (p) => files.has(p))
+  assert.deepEqual(r, { file: 'node', prefix: ['--no-deprecation', join(dir, 'node_modules', '@salesforce', 'cli', 'bin', 'run.js')] })
+  assert.equal(resolveWindowsSf({ PATH: 'C:\\other' }, () => false), null)
 })
 
 const org = (type: string, alias = 'a') => ({ alias, username: 'u', instanceUrl: 'https://x.my.salesforce.com', type, connected: true, isProjectDefault: false }) as any
