@@ -1,5 +1,6 @@
 import { assert, test } from 'orca/testing'
-import { runSf, type Exec } from './sf'
+import { win32 } from 'node:path'
+import { resolveWindowsSf, runSf, type Exec } from './sf'
 import { buildAction } from './actions'
 
 const ok = (stdout: string): Exec => async () => ({ stdout, stderr: '', code: 0 })
@@ -24,6 +25,28 @@ test('runSf returns sf error JSON (non-zero exit) as failed with message', async
   const exec: Exec = async () => ({ stdout: '{"status":1,"message":"No authorization found"}', stderr: '', code: 1 })
   const r = await runSf(['org', 'logout'], '/p', exec)
   assert.deepEqual(r, { ok: false, reason: 'sf-error', message: 'No authorization found' })
+})
+
+test('resolveWindowsSf maps the npm sf.cmd shim to node + run.js (no shell)', () => {
+  const { join } = win32
+  const dir = 'C:\\npm'
+  const files = new Set([join(dir, 'sf.cmd'), join(dir, 'node_modules', '@salesforce', 'cli', 'bin', 'run.js')])
+  const r = resolveWindowsSf({ Path: 'C:\\other;' + dir }, (p) => files.has(p))
+  assert.deepEqual(r, { file: 'node', prefix: ['--no-deprecation', join(dir, 'node_modules', '@salesforce', 'cli', 'bin', 'run.js')] })
+  assert.equal(resolveWindowsSf({ PATH: 'C:\\other' }, () => false), null)
+})
+
+test('resolveWindowsSf uses the installer client, preferring a complete auto-updated one', () => {
+  const bundled = 'C:\\Program Files\\sf\\client\\bin'
+  const updated = 'C:\\Users\\u\\AppData\\Local\\sf\\client\\bin'
+  const base = ['C:\\Program Files\\sf\\bin\\sf.cmd', bundled + '\\run.js', bundled + '\\node.exe']
+  const env = { PATH: '"C:\\Program Files\\sf\\bin"', LOCALAPPDATA: 'C:\\Users\\u\\AppData\\Local' }
+  const files = new Set(base)
+  assert.deepEqual(resolveWindowsSf(env, (p) => files.has(p)), { file: bundled + '\\node.exe', prefix: ['--no-deprecation', bundled + '\\run.js'] })
+  files.add(updated + '\\run.js') // incomplete update (no node.exe): keep the bundled client
+  assert.equal(resolveWindowsSf(env, (p) => files.has(p))?.file, bundled + '\\node.exe')
+  files.add(updated + '\\node.exe')
+  assert.deepEqual(resolveWindowsSf(env, (p) => files.has(p)), { file: updated + '\\node.exe', prefix: ['--no-deprecation', updated + '\\run.js'] })
 })
 
 const org = (type: string, alias = 'a') => ({ alias, username: 'u', instanceUrl: 'https://x.my.salesforce.com', type, connected: true, isProjectDefault: false }) as any
