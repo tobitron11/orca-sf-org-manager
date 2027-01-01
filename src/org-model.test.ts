@@ -29,10 +29,10 @@ test('parseOrgList marks the project default by alias or username', () => {
 })
 
 test('parseOrgList merges scratch orgs, dedupes and keeps aliases with spaces', () => {
-  const json = list([row({ alias: 'Data 360 Lab' })], [row({ alias: 's', username: 's@s.com', isScratch: true }), row({ alias: 'Data 360 Lab' })])
+  const json = list([row({ alias: 'Demo Lab' })], [row({ alias: 's', username: 's@s.com', isScratch: true }), row({ alias: 'Demo Lab' })])
   const orgs = parseOrgList(json, null)
   assert.equal(orgs.length, 2)
-  assert.equal(orgs[0].alias, 'Data 360 Lab')
+  assert.equal(orgs[0].alias, 'Demo Lab')
 })
 
 test('parseOrgList tolerates garbage', () => {
@@ -79,11 +79,11 @@ test('H3: a target-org that matches no listed org is unknown, not "no default"',
 })
 
 test('statusFor: a global default is marked as such, local and unknown source are not', () => {
-  const orgs = parseOrgList({ result: { nonScratchOrgs: [{ alias: 'wsa', username: 'w@x.com', instanceUrl: 'https://acme.my.salesforce.com', isSandbox: false, connectedStatus: 'Connected' }] } }, 'wsa')
-  const g = statusFor(orgs, true, 'wsa', 'Global')
+  const orgs = parseOrgList({ result: { nonScratchOrgs: [{ alias: 'acme', username: 'w@x.com', instanceUrl: 'https://acme.my.salesforce.com', isSandbox: false, connectedStatus: 'Connected' }] } }, 'acme')
+  const g = statusFor(orgs, true, 'acme', 'Global')
   assert.match(g.text, /\(global\)/)
   assert.match(g.text, /PRODUCTION/)
   assert.match(g.tooltip, /no own setting/i)
-  assert.doesNotMatch(statusFor(orgs, true, 'wsa', 'Local').text, /global/i)
-  assert.doesNotMatch(statusFor(orgs, true, 'wsa', null).text, /global/i)
+  assert.doesNotMatch(statusFor(orgs, true, 'acme', 'Local').text, /global/i)
+  assert.doesNotMatch(statusFor(orgs, true, 'acme', null).text, /global/i)
 })

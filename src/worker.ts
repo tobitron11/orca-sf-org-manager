@@ -1,4 +1,4 @@
-// Salesforce Org Manager worker: reads `sf` state for the focused workspace, drives the status bar,
+// Org Manager for Salesforce worker: reads `sf` state for the focused workspace, drives the status bar,
 // answers the panel. `sf` runs as a child process (trusted-worker); nothing here writes to an org
 // except the explicit user actions built in actions.ts.
 import { access, cp, mkdtemp, rm } from 'node:fs/promises'

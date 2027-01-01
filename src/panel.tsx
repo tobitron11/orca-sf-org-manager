@@ -1,4 +1,4 @@
-// Salesforce Org Manager panel: current org card + org list + management actions.
+// Org Manager for Salesforce panel: current org card + org list + management actions.
 import {
   atom, Badge, Box, Button, Callout, Checkbox, Code, Collapsible, Heading, IconButton, Input, plugin, read, Row, Select, Separator, set, Spinner, Stack, Text,
   type PanelContext

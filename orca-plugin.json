@@ -1,9 +1,38 @@
 {
   "manifestVersion": 2,
   "id": "sf-org-manager",
-  "name": "Salesforce Org Manager",
-  "version": "0.1.1",
-  "description": "Shows which Salesforce org each project targets and manages your authenticated orgs.",
+  "name": "Org Manager for Salesforce",
+  "version": "0.2.0",
+  "description": "Always shows which Salesforce org the focused worktree deploys to, color-coded in the status bar with a loud PRODUCTION warning. A sidebar panel sets the project's default org, adds orgs through the browser login, re-logs expired ones and cleans up old logins. It runs the sf CLI you already have and never writes to an org by itself.",
+  "publisher": "tobitron11",
+  "author": {
+    "name": "Tobias Plewka",
+    "url": "https://github.com/tobitron11"
+  },
+  "repository": "https://github.com/tobitron11/orca-sf-org-manager",
+  "license": "MIT",
+  "icon": "media/icon.png",
+  "cover": {
+    "path": "media/cover.png",
+    "alt": "The status bar showing acme-uat · Sandbox in green, beside the Org Manager panel with the project default org and the other logged-in orgs"
+  },
+  "screenshots": [
+    {
+      "path": "media/screenshot-panel.png",
+      "caption": "The panel: this project's default org on top, every other login below with Set default, Open and Re-login.",
+      "alt": "The Org Manager panel with acme-uat as the project default sandbox, then acme-prod marked PRODUCTION, a scratch org, a Dev/Demo org and two expired logins"
+    },
+    {
+      "path": "media/screenshot-production.png",
+      "caption": "When a project targets production, the status bar and the panel say so in red.",
+      "alt": "The Org Manager panel with a red PRODUCTION project default card for acme-prod"
+    },
+    {
+      "path": "media/screenshot-not-project.png",
+      "caption": "Outside a Salesforce project, the panel says so and can create the standard project in one click.",
+      "alt": "The Org Manager panel with a Not a Salesforce project notice and the Create project and Create project with manifest buttons"
+    }
+  ],
   "engines": {
     "orca": ">=1.4.248"
   },
@@ -14,7 +43,7 @@
     "panels": [
       {
         "id": "sf-org-manager",
-        "title": "Salesforce Org Manager",
+        "title": "Org Manager for Salesforce",
         "icon": "cloud",
         "entry": "src/panel.tsx",
         "ui": "components"
@@ -23,7 +52,7 @@
     "commands": [
       {
         "id": "sf-org.open",
-        "title": "Salesforce Orgs: Toggle Panel",
+        "title": "Salesforce orgs: Toggle panel",
         "action": "sidebar.right.toggle"
       }
     ],
@@ -42,9 +71,6 @@
     ]
   },
   "capabilities": [
-    {
-      "kind": "storage:own"
-    },
     {
       "kind": "workspace:read"
     }

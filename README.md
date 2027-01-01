@@ -1,19 +1,115 @@
-# Salesforce Org Manager (Orca plugin)
+<p align="center">
+  <img src="media/icon.png" width="128" height="128" alt="Org Manager for Salesforce icon">
+</p>
 
-Shows which Salesforce org the focused worktree targets (status bar + sidebar panel) and manages authenticated orgs.
+<h1 align="center">Org Manager for Salesforce</h1>
 
-- **Status bar:** `alias · Sandbox` (green), `Dev/Demo`/`Scratch` (accent), `⚠ alias · PRODUCTION` (red), expired/unknown (amber). Click toggles the right sidebar.
-- **Panel:** set the project default (`sf config set target-org`, project-local only), add an org (browser login), re-login, remove login, remove all expired logins.
-- Refreshes on enable, on workspace changes and every 60 s. Production is never deletable from here. The plugin only runs read-only `sf` commands on its own; writes happen only on button presses.
+<p align="center">
+  An <a href="https://github.com/stablyai/orca">Orca</a> plugin that always shows which Salesforce org the focused worktree deploys to, and turns red when it is production.
+</p>
 
-## Install (dev)
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/Orca-1.4.248%2B-black" alt="Orca 1.4.248 or later">
+  <img src="https://img.shields.io/badge/needs-sf%20CLI-00A1E0" alt="Needs the Salesforce CLI">
+</p>
+
+<p align="center">
+  <img src="media/cover.png" alt="Orca's status bar showing acme-uat · Sandbox in green and acme-prod · PRODUCTION in red, next to the Org Manager panel with the project default org on top and the other logged-in orgs below">
+</p>
+
+---
+
+When you work on Salesforce projects in several worktrees at once, each one can point at a different org. The target org lives in a config file you never look at, so it is easy to run a deploy against the wrong one. This plugin puts the focused worktree's org in Orca's status bar, colored by org type, and switches it the moment you switch worktrees. Production is red and says PRODUCTION.
+
+A sidebar panel lists every org you are logged into. From there you set the project's default org, add new orgs through the browser login, re-login expired ones and clean up logins you no longer need. It runs the `sf` CLI you already have. It never deploys, never changes anything inside an org, and only runs commands that change local state when you press a button.
+
+## The status bar
+
+The item shows the alias and the org type of the project's `target-org`:
+
+| Status bar | Meaning |
+| --- | --- |
+| `acme-uat · Sandbox` in green | A sandbox |
+| `feature-login · Scratch` or `demo-org · Dev/Demo` in the accent color | A scratch org, Developer Edition or demo org |
+| `⚠ acme-prod · PRODUCTION` in red | Production |
+| Amber | Expired login, unknown org type, or the target org matches no login |
+| `No default org` | The project has no `target-org` |
+| `Not a Salesforce project` | The folder has no `sfdx-project.json` |
+
+A `(global)` suffix means the project has no default of its own and inherits your global one. Clicking the item opens the panel. While a new worktree is being read, the item says `Org: checking…`, so you never see the previous worktree's org.
+
+## The panel
+
+<p align="center">
+  <img src="media/screenshot-production.png" alt="The panel with a red PRODUCTION project default card for acme-prod">
+</p>
+
+The project's default org sits on top. Every other login is below it with **Set default**, **Open** (opens the org in your browser) and **Re-login**. Under **Manage** you find the Org ID, a rename field for the alias and **Remove login**. Expired logins are grouped at the bottom, and **Remove all expired** clears them after a confirmation.
+
+**Add org** starts the browser login for a sandbox, production or a custom My Domain URL, and can make the new org the project default in the same step. A login waits up to five minutes for you and can be cancelled.
+
+In a folder without `sfdx-project.json`, the panel says so and offers **Create project** (with or without a manifest). It generates the standard project with `sf template generate project` in a temporary folder and copies it in without overwriting any file that is already there.
+
+## Privacy
+
+The plugin makes no network calls of its own and has no telemetry. Everything goes through the `sf` CLI on your machine, with your user rights (it is a `trusted-worker` plugin).
+
+On its own it runs two read-only commands: `sf config get target-org` and `sf org list`. It runs them when it starts, when you switch worktrees, every 60 seconds and when you press refresh. Opening **Manage** runs `sf org display` and keeps only the Org ID; the access token in that output is dropped.
+
+Everything else runs only when you press a button:
+
+- **Set default** runs `sf config set target-org` in the project. It never uses `--global`.
+- **Add org** and **Re-login** run `sf org login web`.
+- **Open** runs `sf org open`.
+- **Rename** runs `sf alias set` and `sf alias unset`.
+- **Remove login** and **Remove all expired** run `sf org logout`. This only forgets the login on your machine; the org is not touched.
+- **Create project** runs `sf template generate project`.
+
+There is no button that deletes an org.
+
+## Requirements
+
+- [Orca](https://github.com/stablyai/orca) 1.4.248 or later
+- The [Salesforce CLI](https://developer.salesforce.com/tools/salesforcecli) (`sf`) on your `PATH`. On Windows the plugin also finds the `sf.cmd` installs from npm and the Salesforce installer.
+
+## Install
+
+```sh
+orca plugin install tobitron11/orca-sf-org-manager
+# Orca prints a fingerprint for the plugin's permissions. Check it, then:
+orca plugin install tobitron11/orca-sf-org-manager --approve <fingerprint>
 ```
-orca plugin dev load ~/orca-plugins/sf-org-manager        # prints a fingerprint
-orca plugin dev load ~/orca-plugins/sf-org-manager --approve <fingerprint>
-```
-It is a `trusted-worker`: it runs `sf` as a child process with your user rights.
 
-## Limits
-- Org type is inferred (sandbox/scratch flags + instance URL pattern). `isSandbox: false` alone is not production: demo orgs (orgfarm/trailsignup/trailblaze/storm) are shown as Dev/Demo. An unrecognised non-sandbox org is shown as PRODUCTION (fails loud).
-- The status bar cannot open a picker; click opens the sidebar.
-- v2 idea: hook that warns/blocks `sf project deploy` against a production default.
+This installs the newest tagged release. The plugin is also listed in the [Orca plugin directory](https://orca.dev/plugins) as `tobitron11.sf-org-manager`.
+
+## Build from source
+
+There are no dependencies to install; Orca builds the TypeScript itself.
+
+```sh
+git clone https://github.com/tobitron11/orca-sf-org-manager.git
+cd orca-sf-org-manager
+orca plugin test .                       # unit tests
+orca plugin check .                      # renders the panel scenarios
+orca plugin dev load .                   # prints a fingerprint
+orca plugin dev load . --approve <fingerprint>
+```
+
+After a change, `orca plugin dev reload .` picks it up.
+
+## Documentation
+
+[docs/guide.md](docs/guide.md) has the full reference: how org types are detected, every status bar state, what each panel action does, and the known limits.
+
+## Author
+
+Made by Tobias Plewka. Find me on [LinkedIn](https://www.linkedin.com/in/tobias-plewka).
+
+If the plugin saves you from one deploy to the wrong org, you can [buy me a coffee](https://buymeacoffee.com/tobitron).
+
+## Status and license
+
+Version 0.2.0. Issues and pull requests are welcome. MIT licensed, see [LICENSE](LICENSE).
+
+This is an independent project and is not affiliated with or endorsed by Salesforce.

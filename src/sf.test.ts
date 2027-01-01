@@ -8,9 +8,9 @@ const ok = (stdout: string): Exec => async () => ({ stdout, stderr: '', code: 0 
 test('runSf passes args as an array (alias with spaces stays one arg) and parses JSON', async () => {
   let seen: string[] = []
   const exec: Exec = async (_f, args) => { seen = args; return { stdout: '{"result":[]}', stderr: 'warning: update available', code: 0 } }
-  const r = await runSf(['config', 'set', 'target-org', 'Data 360 Operational Excellence Hands-On Lab'], '/p', exec)
+  const r = await runSf(['config', 'set', 'target-org', 'Spring Release Hands-On Lab'], '/p', exec)
   assert.equal(r.ok, true)
-  assert.deepEqual(seen, ['config', 'set', 'target-org', 'Data 360 Operational Excellence Hands-On Lab', '--json'])
+  assert.deepEqual(seen, ['config', 'set', 'target-org', 'Spring Release Hands-On Lab', '--json'])
 })
 
 test('runSf reports sf-missing, timeout and bad-json instead of guessing', async () => {

@@ -8,7 +8,7 @@ const org = (alias: string, o: Record<string, unknown> = {}) => ({
   instanceUrl: `https://${alias}.sandbox.my.salesforce.com`, ...o
 })
 const LIST = { result: { nonScratchOrgs: [
-  org('capstone-final'), org('Data 360 Lab', { isSandbox: false, instanceUrl: 'https://trailsignup-1.my.salesforce.com' }),
+  org('uat'), org('Demo Lab', { isSandbox: false, instanceUrl: 'https://trailsignup-1.my.salesforce.com' }),
   org('prod-org', { isSandbox: false, instanceUrl: 'https://acme.my.salesforce.com' }),
   org('old', { connectedStatus: 'DomainNotFoundError' })
 ], scratchOrgs: [] } }
@@ -32,14 +32,14 @@ const host = () => mockHost({ results: {
 test('state is read in the focused workspace dir and drives the status bar', async () => {
   const calls: string[][] = []
   const h = host()
-  const w = await mountWorker(mod(createActivate(fakeExec('capstone-final', calls))), { host: h })
+  const w = await mountWorker(mod(createActivate(fakeExec('uat', calls))), { host: h })
   const s: any = await w.request('sf.refresh')
   assert.equal(s.ok, true)
   assert.equal(s.cwd, '/proj')
-  assert.equal(s.defaultAlias, 'capstone-final')
+  assert.equal(s.defaultAlias, 'uat')
   const upd: any = h.callsOf('statusBar.update').at(-1)
   assert.equal(upd.id, 'sf-org')
-  assert.match(upd.text, /capstone-final · Sandbox/)
+  assert.match(upd.text, /uat · Sandbox/)
   assert.equal(upd.tone, 'success')
   await w.deactivate()
 })
@@ -71,11 +71,11 @@ test('no default org and failed sf are shown honestly', async () => {
 
 test('setDefault quotes nothing, runs project-local in cwd and refuses unknown aliases', async () => {
   const calls: string[][] = []
-  const w = await mountWorker(mod(createActivate(fakeExec('capstone-final', calls))), { host: host() })
+  const w = await mountWorker(mod(createActivate(fakeExec('uat', calls))), { host: host() })
   await w.request('sf.refresh')
-  const r: any = await w.request('sf.setDefault', { alias: 'Data 360 Lab', cwd: '/proj' })
+  const r: any = await w.request('sf.setDefault', { alias: 'Demo Lab', cwd: '/proj' })
   assert.equal(r.ok, true)
-  assert.deepEqual(calls.find((c) => c[0] === 'config' && c[1] === 'set'), ['config', 'set', 'target-org', 'Data 360 Lab', '--json'])
+  assert.deepEqual(calls.find((c) => c[0] === 'config' && c[1] === 'set'), ['config', 'set', 'target-org', 'Demo Lab', '--json'])
   assert.equal(calls.some((c) => c.includes('--global')), false)
   const bad: any = await w.request('sf.setDefault', { alias: 'nope', cwd: '/proj' })
   assert.equal(bad.ok, false)
@@ -84,7 +84,7 @@ test('setDefault quotes nothing, runs project-local in cwd and refuses unknown a
 
 test('removeExpired logs out only expired orgs', async () => {
   const calls: string[][] = []
-  const w = await mountWorker(mod(createActivate(fakeExec('capstone-final', calls))), { host: host() })
+  const w = await mountWorker(mod(createActivate(fakeExec('uat', calls))), { host: host() })
   await w.request('sf.refresh')
   const r: any = await w.request('sf.removeExpired')
   assert.equal(r.ok, true)
@@ -111,7 +111,7 @@ test('M1/M2: unresolvable or remote workspace is unknown, never the previous wor
     'statusBar.update': { ok: true }
   } })
   const calls: string[][] = []
-  const w = await mountWorker(mod(createActivate(fakeExec('capstone-final', calls))), { host: h })
+  const w = await mountWorker(mod(createActivate(fakeExec('uat', calls))), { host: h })
   const s: any = await w.request('sf.refresh')
   assert.equal(s.ok, false)
   assert.equal(calls.length, 0)
@@ -122,16 +122,16 @@ test('M1/M2: unresolvable or remote workspace is unknown, never the previous wor
     'workspace.list': { workspaces: [{ id: 'w1', kind: 'worktree', name: 'main', path: '/proj', branch: 'main', hostId: 'ssh:box' }], truncated: false },
     'statusBar.update': { ok: true }
   } })
-  const w2 = await mountWorker(mod(createActivate(fakeExec('capstone-final', calls))), { host: remote })
+  const w2 = await mountWorker(mod(createActivate(fakeExec('uat', calls))), { host: remote })
   assert.equal(((await w2.request('sf.refresh')) as any).ok, false)
   await w2.deactivate()
 })
 
 test('M4: setDefault for a different cwd than the worker currently has is refused', async () => {
   const calls: string[][] = []
-  const w = await mountWorker(mod(createActivate(fakeExec('capstone-final', calls))), { host: host() })
+  const w = await mountWorker(mod(createActivate(fakeExec('uat', calls))), { host: host() })
   await w.request('sf.refresh')
-  const r: any = await w.request('sf.setDefault', { alias: 'Data 360 Lab', cwd: '/other' })
+  const r: any = await w.request('sf.setDefault', { alias: 'Demo Lab', cwd: '/other' })
   assert.equal(r.ok, false)
   assert.equal(calls.some((c) => c[1] === 'set'), false)
   await w.deactivate()
@@ -139,9 +139,9 @@ test('M4: setDefault for a different cwd than the worker currently has is refuse
 
 test('M5: adding an existing alias is refused (would repoint it)', async () => {
   const calls: string[][] = []
-  const w = await mountWorker(mod(createActivate(fakeExec('capstone-final', calls))), { host: host() })
+  const w = await mountWorker(mod(createActivate(fakeExec('uat', calls))), { host: host() })
   await w.request('sf.refresh')
-  const r: any = await w.request('sf.add', { alias: 'capstone-final', loginKind: 'sandbox', url: '' })
+  const r: any = await w.request('sf.add', { alias: 'uat', loginKind: 'sandbox', url: '' })
   assert.equal(r.ok, false)
   assert.equal(calls.some((c) => c[1] === 'login'), false)
   await w.deactivate()
@@ -149,7 +149,7 @@ test('M5: adding an existing alias is refused (would repoint it)', async () => {
 
 test('M3: actions are refused while the last refresh failed', async () => {
   let fail = false
-  const base = fakeExec('capstone-final')
+  const base = fakeExec('uat')
   const exec: Exec = async (f, a, o) => (fail ? { stdout: '', stderr: '', code: 'ETIMEDOUT' } : base(f, a, o))
   const w = await mountWorker(mod(createActivate(exec)), { host: host() })
   await w.request('sf.refresh')
@@ -163,7 +163,7 @@ test('M3: actions are refused while the last refresh failed', async () => {
 test('H1: a refresh is not blocked by a slow login in progress', async () => {
   let release!: () => void
   const gate = new Promise<void>((res) => (release = res))
-  const base = fakeExec('capstone-final')
+  const base = fakeExec('uat')
   const exec: Exec = async (f, a, o) => (a[1] === 'login' ? (await gate, base(f, a, o)) : base(f, a, o))
   const w = await mountWorker(mod(createActivate(exec)), { host: host() })
   await w.request('sf.refresh')
@@ -177,16 +177,16 @@ test('H1: a refresh is not blocked by a slow login in progress', async () => {
 
 test('rename: sets the new alias, unsets the old one, and keeps the project default pointing at the org', async () => {
   const calls: string[][] = []
-  const w = await mountWorker(mod(createActivate(fakeExec('capstone-final', calls))), { host: host() })
+  const w = await mountWorker(mod(createActivate(fakeExec('uat', calls))), { host: host() })
   try {
     await w.request('sf.refresh')
-    const r: any = await w.request('sf.rename', { alias: 'capstone-final', newAlias: 'cap-sandbox' })
+    const r: any = await w.request('sf.rename', { alias: 'uat', newAlias: 'cap-sandbox' })
     assert.equal(r.ok, true)
     const joined = calls.map((c) => c.filter((x) => x !== '--json').join(' '))
-    assert.ok(joined.includes('alias set cap-sandbox=capstone-final@x.com'))
-    assert.ok(joined.includes('alias unset capstone-final'))
+    assert.ok(joined.includes('alias set cap-sandbox=uat@x.com'))
+    assert.ok(joined.includes('alias unset uat'))
     assert.ok(joined.includes('config set target-org cap-sandbox'))
-    assert.ok(joined.indexOf('alias set cap-sandbox=capstone-final@x.com') < joined.indexOf('alias unset capstone-final'))
+    assert.ok(joined.indexOf('alias set cap-sandbox=uat@x.com') < joined.indexOf('alias unset uat'))
   } finally {
     await w.deactivate()
   }
@@ -194,11 +194,11 @@ test('rename: sets the new alias, unsets the old one, and keeps the project defa
 
 test('rename: refuses existing alias, "=", leading "-" and empty names; non-default orgs leave config alone', async () => {
   const calls: string[][] = []
-  const w = await mountWorker(mod(createActivate(fakeExec('capstone-final', calls))), { host: host() })
+  const w = await mountWorker(mod(createActivate(fakeExec('uat', calls))), { host: host() })
   try {
     await w.request('sf.refresh')
     for (const bad of ['prod-org', 'a=b', '-x', '  ']) {
-      const r: any = await w.request('sf.rename', { alias: 'capstone-final', newAlias: bad })
+      const r: any = await w.request('sf.rename', { alias: 'uat', newAlias: bad })
       assert.equal(r.ok, false, bad)
     }
     assert.equal(calls.some((c) => c[0] === 'alias'), false)
@@ -212,12 +212,12 @@ test('rename: refuses existing alias, "=", leading "-" and empty names; non-defa
 
 test('open: opens a connected org by username, refuses expired orgs', async () => {
   const calls: string[][] = []
-  const w = await mountWorker(mod(createActivate(fakeExec('capstone-final', calls))), { host: host() })
+  const w = await mountWorker(mod(createActivate(fakeExec('uat', calls))), { host: host() })
   try {
     await w.request('sf.refresh')
-    const r: any = await w.request('sf.open', { alias: 'capstone-final' })
+    const r: any = await w.request('sf.open', { alias: 'uat' })
     assert.equal(r.ok, true)
-    assert.ok(calls.some((c) => c.filter((x) => x !== '--json').join(' ') === 'org open --target-org capstone-final@x.com'))
+    assert.ok(calls.some((c) => c.filter((x) => x !== '--json').join(' ') === 'org open --target-org uat@x.com'))
     const bad: any = await w.request('sf.open', { alias: 'old' })
     assert.equal(bad.ok, false)
   } finally {
@@ -227,7 +227,7 @@ test('open: opens a connected org by username, refuses expired orgs', async () =
 
 
 test('display: returns only the org id, never the access token; refuses unknown orgs', async () => {
-  const base = fakeExec('capstone-final')
+  const base = fakeExec('uat')
   const exec: Exec = async (f, a, o) =>
     a[0] === 'org' && a[1] === 'display'
       ? { stdout: JSON.stringify({ status: 0, result: { id: '00D000000000001AAA', accessToken: 'SECRET', username: 'x' } }), stderr: '', code: 0 }
@@ -235,7 +235,7 @@ test('display: returns only the org id, never the access token; refuses unknown 
   const w = await mountWorker(mod(createActivate(exec)), { host: host() })
   try {
     await w.request('sf.refresh')
-    const r: any = await w.request('sf.display', { alias: 'capstone-final' })
+    const r: any = await w.request('sf.display', { alias: 'uat' })
     assert.equal(r.ok, true)
     assert.equal(r.orgId, '00D000000000001AAA')
     assert.equal(JSON.stringify(r).includes('SECRET'), false)
@@ -250,7 +250,7 @@ test('a global target-org is flagged in the status bar and the state source is G
   const base = fakeExec(null)
   const exec: Exec = async (f, a, o) =>
     a[0] === 'config' && a[1] === 'get'
-      ? { stdout: JSON.stringify({ result: [{ name: 'target-org', value: 'capstone-final', location: 'Global' }] }), stderr: '', code: 0 }
+      ? { stdout: JSON.stringify({ result: [{ name: 'target-org', value: 'uat', location: 'Global' }] }), stderr: '', code: 0 }
       : base(f, a, o)
   const h = host()
   const w = await mountWorker(mod(createActivate(exec)), { host: h })
@@ -265,7 +265,7 @@ test('a global target-org is flagged in the status bar and the state source is G
 
 test('outside an sf project the status bar says so and no global default is presented', async () => {
   const h = host()
-  const w = await mountWorker(mod(createActivate(fakeExec('capstone-final'), false)), { host: h })
+  const w = await mountWorker(mod(createActivate(fakeExec('uat'), false)), { host: h })
   try {
     const s: any = await w.request('sf.refresh')
     assert.equal(s.isProject, false)
@@ -278,7 +278,7 @@ test('outside an sf project the status bar says so and no global default is pres
 
 test('add with setDefault pins the new org afterwards', async () => {
   const calls: string[][] = []
-  const base = fakeExec('capstone-final', calls)
+  const base = fakeExec('uat', calls)
   const w = await mountWorker(mod(createActivate(base)), { host: host() })
   try {
     const r: any = await w.request('sf.add', { alias: 'fresh', loginKind: 'sandbox', url: '', setDefault: true })
@@ -290,7 +290,7 @@ test('add with setDefault pins the new org afterwards', async () => {
 })
 
 test('cancel aborts a running login and frees the queue for the next add', async () => {
-  const base = fakeExec('capstone-final')
+  const base = fakeExec('uat')
   const exec: Exec = (f, a, o) =>
     a[0] === 'org' && a[1] === 'login' && o.signal
       ? new Promise((resolve) => o.signal!.addEventListener('abort', () => resolve({ stdout: '', stderr: '', code: 'ABORTED' })))
@@ -313,7 +313,7 @@ test('cancel aborts a running login and frees the queue for the next add', async
 
 test('scaffold generates a standard project (with --manifest on request) in a temp dir, not in the folder', async () => {
   const calls: string[][] = []
-  const w = await mountWorker(mod(createActivate(fakeExec('capstone-final', calls), false)), { host: host() })
+  const w = await mountWorker(mod(createActivate(fakeExec('uat', calls), false)), { host: host() })
   try {
     await w.request('sf.scaffold', { manifest: true })
     const gen = calls.find((a) => a[0] === 'template')!
