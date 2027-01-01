@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "sf-org-manager",
   "name": "Org Manager for Salesforce",
-  "version": "0.2.0",
-  "description": "Always shows which Salesforce org the focused worktree deploys to, color-coded in the status bar with a loud PRODUCTION warning. A sidebar panel sets the project's default org, adds orgs through the browser login, re-logs expired ones and cleans up old logins. It runs the sf CLI you already have and never writes to an org by itself.",
+  "version": "0.2.1",
+  "description": "Salesforce org management for Orca, built on the sf CLI you already have. Connect orgs through the browser login, re-login expired ones, clean up old logins and set each project's default org for retrieve and deploy. The focused worktree's org sits in the status bar, color-coded, with a loud PRODUCTION warning. It never writes to an org by itself.",
   "publisher": "tobitron11",
   "author": {
     "name": "Tobias Plewka",
@@ -14,7 +14,7 @@
   "icon": "media/icon.png",
   "cover": {
     "path": "media/cover.png",
-    "alt": "The status bar showing acme-uat · Sandbox in green, beside the Org Manager panel with the project default org and the other logged-in orgs"
+    "alt": "Salesforce org management, inside Orca: the status bar showing acme-uat · Sandbox in green and acme-prod · PRODUCTION in red, next to the Org Manager panel"
   },
   "screenshots": [
     {

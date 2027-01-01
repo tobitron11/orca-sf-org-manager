@@ -5,7 +5,7 @@
 <h1 align="center">Org Manager for Salesforce</h1>
 
 <p align="center">
-  An <a href="https://github.com/stablyai/orca">Orca</a> plugin that always shows which Salesforce org the focused worktree deploys to, and turns red when it is production.
+  Salesforce org management for <a href="https://github.com/stablyai/orca">Orca</a>: connect orgs, pick each project's default org, and always see which org the focused worktree retrieves from and deploys to.
 </p>
 
 <p align="center">
@@ -20,9 +20,13 @@
 
 ---
 
-When you work on Salesforce projects in several worktrees at once, each one can point at a different org. The target org lives in a config file you never look at, so it is easy to run a deploy against the wrong one. This plugin puts the focused worktree's org in Orca's status bar, colored by org type, and switches it the moment you switch worktrees. Production is red and says PRODUCTION.
+In VS Code, Salesforce's extensions handle the org side of your work: they show the default org in the status bar, authorize new orgs and create projects, all on top of the `sf` CLI. Orca had nothing like that. You had to remember the right `sf` commands, and the project's target org sat in a config file you never look at.
 
-A sidebar panel lists every org you are logged into. From there you set the project's default org, add new orgs through the browser login, re-login expired ones and clean up logins you no longer need. It runs the `sf` CLI you already have. It never deploys, never changes anything inside an org, and only runs commands that change local state when you press a button.
+This plugin adds that to Orca. Connect orgs through the browser login, re-login expired ones, clean up old logins, and set each project's default org. That default is the org every `sf project retrieve start` and `sf project deploy start` in the project uses, whether you run it in the terminal or an agent runs it for you.
+
+The focused worktree's org sits in Orca's status bar, colored by org type, and switches the moment you switch worktrees. When you work in several worktrees at once, each can point at a different org, and you always see which one. Production is red and says PRODUCTION. In a folder that isn't a Salesforce project yet, the panel creates the standard project for you.
+
+The plugin runs the `sf` CLI you already have. It doesn't run retrieves or deploys itself, never changes anything inside an org, and only runs commands that change local state when you press a button.
 
 ## The status bar
 
@@ -110,6 +114,6 @@ If the plugin saves you from one deploy to the wrong org, you can [buy me a coff
 
 ## Status and license
 
-Version 0.2.0. Issues and pull requests are welcome. MIT licensed, see [LICENSE](LICENSE).
+Version 0.2.1. Issues and pull requests are welcome. MIT licensed, see [LICENSE](LICENSE).
 
 This is an independent project and is not affiliated with or endorsed by Salesforce.
